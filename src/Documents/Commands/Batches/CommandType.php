@@ -26,6 +26,7 @@ class CommandType
     const TIME_SERIES_COPY = 'TimeSeriesCopy';
 
     const BATCH_PATCH = 'BatchPATCH';
+    const BATCH_TRACK_CHANGES = 'BatchTrackChanges';
 
     const JSON_PATCH = 'JsonPATCH';
     const CLIENT_ANY_COMMAND = 'ClientAndCommand';
@@ -49,6 +50,7 @@ class CommandType
         self::TIME_SERIES_BULK_INSERT,
         self::TIME_SERIES_COPY,
         self::BATCH_PATCH,
+        self::BATCH_TRACK_CHANGES,
         self::CLIENT_ANY_COMMAND,
         self::CLIENT_MODIFY_DOCUMENT_COMMAND,
     ];
@@ -253,6 +255,11 @@ class CommandType
     public static function batchPatch(): CommandType
     {
         return new CommandType(self::BATCH_PATCH);
+    }
+
+    public static function batchTrackChanges(): CommandType
+    {
+        return new CommandType(self::BATCH_TRACK_CHANGES);
     }
     public static function clientAnyCommand(): CommandType
     {
