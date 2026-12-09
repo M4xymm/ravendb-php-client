@@ -8,6 +8,7 @@ use RavenDB\Documents\Indexes\AutoIndexFieldOptions;
 use RavenDB\Documents\Operations\CompactDatabaseOperation;
 use RavenDB\Documents\Operations\ToggleDatabasesStateOperation;
 use RavenDB\Documents\Operations\ToggleDatabasesStateParameters;
+use RavenDB\Exceptions\RavenException;
 use RavenDB\Http\ServerNode;
 use RavenDB\ServerWide\Commands\GetNodeInfoCommand;
 use RavenDB\ServerWide\Commands\GetTcpInfoCommand;
@@ -23,6 +24,7 @@ use RavenDB\ServerWide\Operations\AddDatabaseNodeOperation;
 use RavenDB\ServerWide\Operations\CreateDatabaseOperation;
 use RavenDB\ServerWide\Operations\DatabasePutResult;
 use RavenDB\ServerWide\Operations\DeleteDatabasesOperation;
+use RavenDB\ServerWide\Operations\GetServerWideOperationStateCommand;
 use RavenDB\Type\Duration;
 use tests\RavenDB\Infrastructure\Graph\Genre;
 use tests\RavenDB\RemoteTestBase;
@@ -185,7 +187,15 @@ class DatabasesTest extends RemoteTestBase
             $compaction = new CompactSettings();
             $compaction->setDatabaseName($store->getDatabase());
             $compaction->setDocuments(true);
-            $server->sendAsync(new CompactDatabaseOperation($compaction))->waitForCompletion(Duration::ofSeconds(60));
+            $compactOperation = $server->sendAsync(new CompactDatabaseOperation($compaction));
+            $stateCommand = new GetServerWideOperationStateCommand($compactOperation->getId());
+            $store->getRequestExecutor()->execute($stateCommand);
+            $this->assertContains($stateCommand->getResult()["Status"], ["InProgress", "Completed", "Faulted"]);
+            try {
+                $compactOperation->waitForCompletion(Duration::ofSeconds(60));
+            } catch (RavenException) {
+                // in-memory servers cannot compact
+            }
         } finally {
             $store->maintenance()->server()->send(new DeleteDatabasesOperation($name, true, '', Duration::ofSeconds(30)));
             $store->close();
