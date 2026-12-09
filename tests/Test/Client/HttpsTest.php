@@ -30,6 +30,7 @@ use RavenDB\ServerWide\Operations\Certificates\SsoIdentifierArray;
 use RavenDB\ServerWide\Operations\Certificates\SsoProvider;
 use RavenDB\Type\StringArray;
 use tests\RavenDB\Infrastructure\Entity\User;
+use tests\RavenDB\Infrastructure\TestRunGuard;
 use tests\RavenDB\RemoteTestBase;
 
 class HttpsTest extends RemoteTestBase
@@ -199,6 +200,10 @@ class HttpsTest extends RemoteTestBase
 
     public function testCanDisableCertificate(): void
     {
+        if (version_compare(TestRunGuard::getServerVersionAsString(), '7.2', '<')) {
+            $this->markTestSkipped("Disabled certificates are supported since RavenDB 7.2.");
+        }
+
         $store = $this->getSecuredDocumentStore();
         $thumbprint = null;
         try {
