@@ -15,7 +15,7 @@ jobs:
 
         strategy:
             matrix:
-                php-versions: [ "8.2", "8.3", "8.4", "8.5", "8.6" ]
+                php-versions: [ "8.4", "8.5", "8.6" ]
                 serverVersion: [ "6.2", "7.1", "7.2" ]
             fail-fast: false
 
