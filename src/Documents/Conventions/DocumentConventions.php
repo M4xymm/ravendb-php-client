@@ -124,7 +124,7 @@ class DocumentConventions
     private ?bool $useHttpDecompression = null;
     private HttpCompressionAlgorithm $httpCompressionAlgorithm = HttpCompressionAlgorithm::Gzip;
     private ?Closure $createHttpClient = null;
-    private bool $disableTopologyCache = false;
+    private bool $disableTopologyCache = true;
     private ?string $topologyCacheLocation = null;
     private bool $sendApplicationIdentifier = false;
 

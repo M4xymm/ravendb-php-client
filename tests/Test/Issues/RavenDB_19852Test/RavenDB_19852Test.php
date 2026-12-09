@@ -5,6 +5,7 @@ namespace tests\RavenDB\Test\Issues\RavenDB_19852Test;
 use RavenDB\Documents\DocumentStore;
 use RavenDB\Http\Adapter\HttpClient;
 use RavenDB\Http\HttpCompressionAlgorithm;
+use RavenDB\Http\HttpRequest;
 use tests\RavenDB\Infrastructure\Entity\Company;
 use tests\RavenDB\RemoteTestBase;
 
@@ -53,6 +54,17 @@ class RavenDB_19852Test extends RemoteTestBase
         } finally {
             $store->close();
         }
+    }
+
+    public function testRequestBodyIsCompressed(): void
+    {
+        $client = new MockedHttpClient([], HttpCompressionAlgorithm::Gzip);
+        $request = new HttpRequest('http://localhost/databases/db/docs', HttpRequest::PUT, ['body' => '{"Name":"a"}']);
+
+        $client->execute($request);
+
+        $this->assertContains('Content-Encoding: gzip', $client->sentOptions['headers']);
+        $this->assertEquals('{"Name":"a"}', gzdecode($client->sentOptions['body']));
     }
 
     private function storeAndLazyLoad(DocumentStore $store): void

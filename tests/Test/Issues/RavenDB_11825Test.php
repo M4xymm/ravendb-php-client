@@ -5,7 +5,11 @@ namespace tests\RavenDB\Test\Issues;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\DocumentStore;
 use RavenDB\Documents\Operations\GetStatisticsOperation;
+use RavenDB\Http\ServerNode;
+use RavenDB\Http\Topology;
+use RavenDB\Http\TopologyLocalCache;
 use RavenDB\ServerWide\Operations\GetDatabaseNamesOperation;
+use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
 
 class RavenDB_11825Test extends RemoteTestBase
@@ -25,6 +29,57 @@ class RavenDB_11825Test extends RemoteTestBase
         $defaultConventions = DocumentConventions::getDefaultConventions();
         $this->assertEquals(sys_get_temp_dir(), $defaultConventions->getTopologyCacheLocation());
         $this->assertEquals(sys_get_temp_dir(), (new DocumentConventions())->getTopologyCacheLocation());
+    }
+
+    public function testCachedTopologyIsUsedWhenAllInitialUrlsFail(): void
+    {
+        $store = $this->getDocumentStore();
+        $cacheLocation = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'raven-topology-' . uniqid();
+        mkdir($cacheLocation);
+        try {
+            $session = $store->openSession();
+            try {
+                $session->store(new User(), 'users/1');
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $deadUrl = 'http://127.0.0.1:1';
+            $conventions = new DocumentConventions();
+            $conventions->setDisableTopologyCache(false);
+            $conventions->setTopologyCacheLocation($cacheLocation);
+
+            $node = new ServerNode();
+            $node->setUrl($store->getUrls()[0]);
+            $node->setDatabase($store->getDatabase());
+            $node->setClusterTag('A');
+            $topology = new Topology();
+            $topology->setNodes([$node]);
+            $topology->setEtag(1);
+
+            $fileName = $store->getDatabase() . '.' . TopologyLocalCache::getTopologyHash([$deadUrl]) . '.'
+                . TopologyLocalCache::DATABASE_EXTENSION;
+            TopologyLocalCache::trySaving($fileName, $topology, $conventions);
+
+            $cachedStore = new DocumentStore([$deadUrl], $store->getDatabase());
+            $cachedStore->setConventions($conventions);
+            $cachedStore->initialize();
+            try {
+                $session = $cachedStore->openSession();
+                try {
+                    $this->assertNotNull($session->load(User::class, 'users/1'));
+                } finally {
+                    $session->close();
+                }
+            } finally {
+                $cachedStore->close();
+            }
+        } finally {
+            array_map('unlink', glob($cacheLocation . DIRECTORY_SEPARATOR . '*'));
+            rmdir($cacheLocation);
+            $store->close();
+        }
     }
 
     public function testCanChangeTopologyCacheLocation(): void
