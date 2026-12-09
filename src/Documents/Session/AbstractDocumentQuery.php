@@ -8,6 +8,8 @@ use RavenDB\Constants\DocumentsIndexingFields;
 use RavenDB\Constants\PhpClient;
 use RavenDB\Constants\TimeSeries;
 use RavenDB\Documents\Conventions\DocumentConventions;
+use RavenDB\Extensions\UnitEnumNormalizer;
+use UnitEnum;
 use RavenDB\Documents\Indexes\Spatial\SpatialRelation;
 use RavenDB\Documents\Indexes\Spatial\SpatialUnits;
 use RavenDB\Documents\Lazy;
@@ -1746,52 +1748,24 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             return "";
         }
 
-//        Reference<Object> objValueReference = new Reference<>();
-//        if (_conventions.tryConvertValueToObjectForQuery(whereParams.getFieldName(), whereParams.getValue(), forRange, objValueReference)) {
-//            return objValueReference.value;
-//        }
-//
-//        Class< ? > clazz = whereParams.getValue().getClass();
-//        if (Date.class.equals(clazz)) {
-//            return whereParams.getValue();
-//        }
-//
-//        if (String.class.equals(clazz)) {
-//            return whereParams.getValue();
-//        }
-//
-//        if (Integer.class.equals(clazz)) {
-//            return whereParams.getValue();
-//        }
-//
-//        if (Long.class.equals(clazz)) {
-//            return whereParams.getValue();
-//        }
-//
-//        if (Float.class.equals(clazz)) {
-//            return whereParams.getValue();
-//        }
-//
-//        if (Double.class.equals(clazz)) {
-//            return whereParams.getValue();
-//        }
-//
-//        if (Duration.class.equals(clazz)) {
-//            return ((Duration) whereParams.getValue()).toNanos() / 100;
-//        }
+        $objValue = null;
+        if ($this->conventions->tryConvertValueToObjectForQuery($whereParams->getFieldName(), $whereParams->getValue(), $forRange, $objValue)) {
+            return $objValue;
+        }
 
         if (is_bool($whereParams->getValue())) {
             return $whereParams->getValue() ? 'true' : 'false';
         }
 
-//        if (clazz.isEnum()) {
-//            return whereParams.getValue();
-//        }
-
         if (is_object($whereParams->getValue())) {
             $object = $whereParams->getValue();
             if ($object instanceof Duration) {
                 return $object->toNanos() / 100;
+            }
+            if ($object instanceof UnitEnum) {
+                return $this->conventions->getEntityMapper()->normalize($object, null, [
+                    UnitEnumNormalizer::SAVE_ENUMS_AS_INTEGERS => $this->conventions->isSaveEnumsAsIntegers()
+                ]);
             }
         }
 
