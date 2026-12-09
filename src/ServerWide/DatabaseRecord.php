@@ -10,36 +10,36 @@ use RavenDB\Documents\Operations\Revisions\RevisionsCollectionConfiguration;
 use RavenDB\Documents\Operations\Revisions\RevisionsConfiguration;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesConfiguration;
 
-use Symfony\Component\Serializer\Annotation\SerializedName;
+use Symfony\Component\Serializer\Attribute\SerializedName;
 
 // @todo: Add serialized names to properties
 
 // !status: IN PROGRESS
 class DatabaseRecord
 {
-    /** @SerializedName("DatabaseName") */
+    #[SerializedName("DatabaseName")]
     private string $databaseName = '';
 
-    /** @SerializedName("Disabled") */
+    #[SerializedName("Disabled")]
     private bool $disabled = false;
 
-    /** @SerializedName("Encrypted") */
+    #[SerializedName("Encrypted")]
     private bool $encrypted = false;
     private int $etagForBackup = 0;
 
-    /** @SerializedName("DeletionInProgress") */
+    #[SerializedName("DeletionInProgress")]
     private ?DeletionInProgressStatusArray $deletionInProgress = null;
 
-    /** @SerializedName("RollingIndexes") */
+    #[SerializedName("RollingIndexes")]
     private RollingIndexArray $rollingIndexes;
 
-    /** @SerializedName("DatabaseState") */
+    #[SerializedName("DatabaseState")]
     private DatabaseStateStatus $databaseState;
 
-    /** @SerializedName("LockMode") */
+    #[SerializedName("LockMode")]
     private DatabaseLockMode $lockMode;
 
-    /** @SerializedName("Topology") */
+    #[SerializedName("Topology")]
     private ?DatabaseTopology $topology = null;
 
     private ConflictSolver $conflictSolverConfig;
@@ -49,7 +49,7 @@ class DatabaseRecord
 //    private Map<String, IndexDefinition> indexes;
 //    private Map<String, List<IndexHistoryEntry>> indexesHistory;
 
-    /** @SerializedName("AutoIndexes") */
+    #[SerializedName("AutoIndexes")]
     private ?AutoIndexDefinitionMap $autoIndexes =  null;
     private array $settings = [];
     private RevisionsConfiguration $revisions;

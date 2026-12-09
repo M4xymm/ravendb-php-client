@@ -39,6 +39,6 @@ class CurrencyNormalizer implements NormalizerInterface, DenormalizerInterface
 
     public function supportsDenormalization($data, string $type, string $format = null)
     {
-        return is_a($type, Money::class);
+        return is_a($type, Money::class, true);
     }
 }
