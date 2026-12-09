@@ -128,6 +128,10 @@ class JsonExtensions
             $data["SkipDuplicateChecking"] = $query->isSkipDuplicateChecking();
         }
 
+        if ($query->isSkipStatistics()) {
+            $data["SkipStatistics"] = true;
+        }
+
         $data["QueryParameters"] = [];
         if ($query->getQueryParameters() != null) {
             if ($query->getQueryParameters()->isNotEmpty()) {
