@@ -18,6 +18,7 @@ use RavenDB\Exceptions\TimeoutException;
 use RavenDB\Extensions\HttpExtensions;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\Session\BeforeRequestEventArgs;
+use RavenDB\Documents\Session\FailedRequestEventArgs;
 use RavenDB\Documents\Session\SessionInfo;
 use RavenDB\Documents\Session\SucceedRequestEventArgs;
 use RavenDB\Documents\Session\TopologyUpdatedEventArgs;
@@ -27,6 +28,7 @@ use RavenDB\Exceptions\ExceptionDispatcher;
 use RavenDB\Exceptions\ExceptionSchema;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Exceptions\Security\AuthorizationException;
+use RavenDB\Exceptions\UnsuccessfulRequestException;
 use RavenDB\Extensions\JsonExtensions;
 use RavenDB\Http\Adapter\HttpClient;
 use RavenDB\Primitives\CleanCloseable;
@@ -237,15 +239,17 @@ class RequestExecutor implements CleanCloseable
         $this->firstBroadcastAttemptTimeout = $firstBroadcastAttemptTimeout;
     }
 
-//    private final List<EventHandler<FailedRequestEventArgs>> _onFailedRequest = new ArrayList<>();
-//
-//    public void addOnFailedRequestListener(EventHandler<FailedRequestEventArgs> handler) {
-//        this._onFailedRequest.add(handler);
-//    }
-//
-//    public void removeOnFailedRequestListener(EventHandler<FailedRequestEventArgs> handler) {
-//        this._onFailedRequest.remove(handler);
-//    }
+    private ClosureArray $onFailedRequest;
+
+    public function addOnFailedRequestListener(Closure $handler): void
+    {
+        $this->onFailedRequest->append($handler);
+    }
+
+    public function removeOnFailedRequestListener(Closure $handler): void
+    {
+        $this->onFailedRequest->removeValue($handler);
+    }
 
     private ?ClosureArray $onBeforeRequest = null;
 
@@ -280,17 +284,17 @@ class RequestExecutor implements CleanCloseable
 //    public void removeOnTopologyUpdatedListener(EventHandler<TopologyUpdatedEventArgs> handler) {
 //        _onTopologyUpdated.remove(handler);
 //    }
-//
-//    private void onFailedRequestInvoke(String url, Exception e) {
-//        onFailedRequestInvoke(url, e, null, null);
-//    }
-//
-//    private void onFailedRequestInvoke(String url, Exception e, HttpRequest request, HttpResponse response) {
-//        EventHelper.invoke(_onFailedRequest, this, new FailedRequestEventArgs(_databaseName, url, e, request, response));
-//    }
 
+    private function onFailedRequestInvoke(
+        string $url,
+        ?Throwable $e,
+        ?HttpResponseInterface $response = null,
+        ?HttpRequestInterface $request = null
+    ): void {
+        EventHelper::invoke($this->onFailedRequest, $this, new FailedRequestEventArgs($this->databaseName, $url, $e, $response, $request));
+    }
 
-    private function createHttpClient(): HttpClientInterface
+    protected function createHttpClient(): HttpClientInterface
     {
         $clientOptions = [];
 
@@ -354,6 +358,7 @@ class RequestExecutor implements CleanCloseable
         $this->onTopologyUpdated = new ClosureArray();
         $this->onBeforeRequest = new ClosureArray();
         $this->onSucceedRequest = new ClosureArray();
+        $this->onFailedRequest = new ClosureArray();
 
         $this->numberOfServerRequests = new AtomicInteger(0);
 
@@ -661,7 +666,7 @@ class RequestExecutor implements CleanCloseable
                 $options->getChosenNode(),
                 $options->getNodeIndex(),
                 $command,
-                true,
+                $options->isShouldRetry(),
                 $sessionInfo,
                 $request
             );
@@ -702,7 +707,7 @@ class RequestExecutor implements CleanCloseable
                         $response,
                         $url,
                         $sessionInfo,
-                        true // $shouldRetry
+                        $options->isShouldRetry()
                     )) {
                         $dbMissingHeader = $response->getFirstHeader("Database-Missing");
                         if ($dbMissingHeader != null) {
@@ -759,9 +764,9 @@ class RequestExecutor implements CleanCloseable
             $url = UrlUtils::appendQuery($url, 'raft-request-id', $raftCommand->getRaftUniqueRequestId());
         }
 
-//        if ($this->shouldBroadcast($command)) {
-//            $command->setTimeout($command->getTimeout() ?? $this->firstBroadcastAttemptTimeout);
-//        }
+        if ($this->shouldBroadcast($command)) {
+            $command->setTimeout($command->getTimeout() ?? $this->firstBroadcastAttemptTimeout);
+        }
 
         $request->setUrl($url);
 
@@ -1165,82 +1170,42 @@ class RequestExecutor implements CleanCloseable
         HttpRequestInterface $request
     ): ?HttpResponseInterface {
 
-        try {
-            $this->numberOfServerRequests->incrementAndGet();
+        $this->numberOfServerRequests->incrementAndGet();
 
-            $timeout = $command->getTimeout() ?? $this->defaultTimeout;
+        $timeout = $command->getTimeout() ?? $this->defaultTimeout;
+        $hasTimeout = $timeout != null && $timeout->toMillis() > 0;
 
-            if ($timeout != null && $timeout->toMillis() > 0) {
-//                AggressiveCacheOptions callingTheadAggressiveCaching = aggressiveCaching.get();
-//
-//                CompletableFuture<CloseableHttpResponse> sendTask = CompletableFuture.supplyAsync(() -> {
-//                    AggressiveCacheOptions aggressiveCacheOptionsToRestore = aggressiveCaching.get();
-//
-//                    try {
-//                        aggressiveCaching.set(callingTheadAggressiveCaching);
-//                        return send(chosenNode, command, sessionInfo, request);
-//                    } catch (IOException e) {
-//                        throw ExceptionsUtils.unwrapException(e);
-//                    } finally {
-//                        aggressiveCaching.set(aggressiveCacheOptionsToRestore);
-//                    }
-//                }, _executorService);
-//
-                try {
-//                    return sendTask . get(timeout . toMillis(), TimeUnit . MILLISECONDS);
-                    $options = $request->getOptions();
-                    if (!array_key_exists('timeout', $options) && $timeout->getSeconds()) {
-                        $options['timeout'] = $timeout->getSeconds();
-                        $request->setOptions($options);
-                    }
-                    return $this->send($chosenNode, $command, $sessionInfo, $request);
-//                } catch (InterruptedException e) {
-//                    throw ExceptionsUtils.unwrapException(e);
-//                }
-                } catch (Throwable $e) {
-//                } catch (TimeoutException e) {
-//                    request.abort();
-
-                    $timeoutException = new TimeoutException("The request for " . $request->getUrl() . " failed with timeout after " . TimeUtils::durationToTimeSpan($timeout), $e);
-                    if (!$shouldRetry) {
-                        $failedNodes = $command->getFailedNodes();
-                        if ($failedNodes == null) {
-                            $failedNodes = new DSMap();
-                        }
-                        $failedNodes->put($chosenNode,  $timeoutException);
-                        $command->setFailedNodes($failedNodes);
-
-                        throw $timeoutException;
-                    }
-
-                    if (!$this->handleServerDown($request->getUrl(), $chosenNode, $nodeIndex, $command, $request, null, $timeoutException, $sessionInfo, $shouldRetry)) {
-                        $this->throwFailedToContactAllNodes($command, $request);
-                    }
-
-                    return null;
-//                } catch (ExecutionException e) {
-//                    Throwable rootCause = ExceptionUtils.getRootCause(e);
-//                    if (rootCause instanceof IOException) {
-//                        throw (IOException) rootCause;
-//                    }
-//
-//                    throw ExceptionsUtils.unwrapException(e);
-                }
-            } else {
-                return $this->send($chosenNode, $command, $sessionInfo, $request);
+        if ($hasTimeout) {
+            $options = $request->getOptions();
+            if (!array_key_exists('timeout', $options) && $timeout->getSeconds()) {
+                $options['timeout'] = $timeout->getSeconds();
+                $request->setOptions($options);
             }
-        } catch (Throwable $exception) {
-            if (!$shouldRetry) {
-                throw ExceptionsUtils::unwrapException($exception);
-            }
-
-            $url = $request->getUrl();
-            if (!$this->handleServerDown($url, $chosenNode, $nodeIndex, $command, $request, null, $exception, $sessionInfo,  $shouldRetry)) {
-                $this->throwFailedToContactAllNodes($command, $request);
-            }
-
-            return null;
         }
+
+        try {
+            return $this->send($chosenNode, $command, $sessionInfo, $request);
+        } catch (Throwable $e) {
+            if ($hasTimeout) {
+                $e = new TimeoutException("The request for " . $request->getUrl() . " failed with timeout after " . TimeUtils::durationToTimeSpan($timeout), $e);
+            }
+
+            if (!$shouldRetry) {
+                if ($hasTimeout) {
+                    $failedNodes = $command->getFailedNodes() ?? new DSMap();
+                    $failedNodes->put($chosenNode, $e);
+                    $command->setFailedNodes($failedNodes);
+                }
+
+                throw ExceptionsUtils::unwrapException($e);
+            }
+        }
+
+        if (!$this->handleServerDown($request->getUrl(), $chosenNode, $nodeIndex, $command, $request, null, $e, $sessionInfo, $shouldRetry)) {
+            $this->throwFailedToContactAllNodes($command, $request);
+        }
+
+        return null;
     }
 
 //    private <TResult> CloseableHttpResponse sendRequestToServer(ServerNode chosenNode, Integer nodeIndex, RavenCommand<TResult> command,
@@ -1659,46 +1624,37 @@ class RequestExecutor implements CleanCloseable
                     throw new AuthorizationException($errorMessage);
 
 
-//                case HttpStatus.SC_GONE: // request not relevant for the chosen node - the database has been moved to a different one
-//                    if (!shouldRetry) {
-//                        return false;
-//                    }
-//
-//                    if (nodeIndex != null) {
-//                        _nodeSelector.onFailedRequest(nodeIndex);
-//                    }
-//
-//                    if (command.getFailedNodes() == null) {
-//                        command.setFailedNodes(new HashMap<>());
-//                    }
-//
-//                    if (!command.isFailedWithNode(chosenNode)) {
-//                        command.getFailedNodes().put(chosenNode, new UnsuccessfulRequestException("Request to " + request.getURI() + " (" + request.getMethod() + ") is not relevant for this node anymore."));
-//                    }
-//
-//                    CurrentIndexAndNode indexAndNode = chooseNodeForRequest(command, sessionInfo);
-//
-//                    if (command.getFailedNodes().containsKey(indexAndNode.currentNode)) {
-//                        // we tried all the nodes, let's try to update topology and retry one more time
-//                        UpdateTopologyParameters updateParameters = new UpdateTopologyParameters(chosenNode);
-//                        updateParameters.setTimeoutInMs(60_000);
-//                        updateParameters.setForceUpdate(true);
-//                        updateParameters.setDebugTag("handle-unsuccessful-response");
-//                        Boolean success = updateTopologyAsync(updateParameters).get();
-//                        if (!success) {
-//                            return false;
-//                        }
-//
-//                        command.getFailedNodes().clear(); // we just update the topology
-//                        indexAndNode = chooseNodeForRequest(command, sessionInfo);
-//
-//                        execute(indexAndNode.currentNode, indexAndNode.currentIndex, command, false, sessionInfo);
-//                        return true;
-//                    }
-//
-//                    execute(indexAndNode.currentNode, indexAndNode.currentIndex, command, false, sessionInfo);
-//                    return true;
-//                case HttpStatusCode::INTERNAL_SERVER_ERROR: // @todo: check do we need to add this line or default route will handle it as it should
+                case HttpStatusCode::GONE: // request not relevant for the chosen node - the database has been moved to a different one
+                    if (!$shouldRetry) {
+                        return false;
+                    }
+
+                    $this->markFailedWithNode($command, $chosenNode, $nodeIndex, new UnsuccessfulRequestException(
+                        "Request to '" . $request->getUrl() . "' (" . $request->getMethod() . ") is not relevant for this node anymore."
+                    ));
+
+                    $indexAndNode = $this->chooseNodeForRequest($command, $sessionInfo);
+
+                    if ($command->isFailedWithNode($indexAndNode->currentNode)) {
+                        // we tried all the nodes, let's try to update topology and retry one more time
+                        $updateParameters = new UpdateTopologyParameters($chosenNode);
+                        $updateParameters->setTimeoutInMs(60_000);
+                        $updateParameters->setForceUpdate(true);
+                        $updateParameters->setDebugTag("handle-unsuccessful-response");
+                        if (!$this->updateTopologyAsync($updateParameters)) {
+                            return false;
+                        }
+
+                        $command->getFailedNodes()->clear();
+                        $indexAndNode = $this->chooseNodeForRequest($command, $sessionInfo);
+
+                        $this->executeOnNode($indexAndNode->currentIndex, $indexAndNode->currentNode, $command, $sessionInfo, false);
+                        return true;
+                    }
+
+                    $this->executeOnNode($indexAndNode->currentIndex, $indexAndNode->currentNode, $command, $sessionInfo, true);
+                    return true;
+
                 case HttpStatusCode::GATEWAY_TIMEOUT:
                 case HttpStatusCode::REQUEST_TIMEOUT:
                 case HttpStatusCode::BAD_GATEWAY:
@@ -1717,32 +1673,22 @@ class RequestExecutor implements CleanCloseable
                 case HttpStatusCode::CONFLICT:
                     $this->handleConflict($response);
                     break;
-//                case 425: // TooEarly
-//                    if (!shouldRetry) {
-//                        return false;
-//                    }
-//
-//                    if (nodeIndex != null) {
-//                        _nodeSelector.onFailedRequest(nodeIndex);
-//                    }
-//
-//                    if (command.getFailedNodes() == null) {
-//                        command.setFailedNodes(new HashMap<>());
-//                    }
-//
-//                    if (!command.isFailedWithNode(chosenNode)) {
-//                        command.getFailedNodes().put(chosenNode,
-//                                new UnsuccessfulRequestException("Request to '" + request.getURI() + "' ("  +request.getMethod() + ") is processing and not yet available on that node."));
-//                    }
-//
-//                    CurrentIndexAndNode nextNode = chooseNodeForRequest(command, sessionInfo);
-//                    execute(nextNode.currentNode, nextNode.currentIndex, command, true, sessionInfo);
-//
-//                    if (nodeIndex != null) {
-//                        _nodeSelector.restoreNodeIndex(nodeIndex);
-//                    }
-//
-//                    return true;
+                case HttpStatusCode::TOO_EARLY:
+                    if (!$shouldRetry) {
+                        return false;
+                    }
+
+                    $this->markFailedWithNode($command, $chosenNode, $nodeIndex, new UnsuccessfulRequestException(
+                        "Request to '" . $request->getUrl() . "' (" . $request->getMethod() . ") is processing and not yet available on that node."
+                    ));
+
+                    $nextNode = $this->chooseNodeForRequest($command, $sessionInfo);
+                    $this->executeOnNode($nextNode->currentIndex, $nextNode->currentNode, $command, $sessionInfo, true);
+
+                    $this->nodeSelector->restoreNodeIndex($chosenNode);
+
+                    return true;
+
                 default:
                     $command->onResponseFailure($response);
                     ExceptionDispatcher::throwException($response);
@@ -1785,14 +1731,12 @@ class RequestExecutor implements CleanCloseable
           RavenCommand $command,
           HttpRequestInterface $request,
           ?HttpResponseInterface $response,
-          ?Exception $e,
+          ?Throwable $e,
           ?SessionInfo $sessionInfo,
           bool $shouldRetry
     ): bool {
-        $failedNodes = $command->getFailedNodes();
-        if ($failedNodes == null) {
-            $failedNodes = new DSMap();
-        }
+        $failedNodes = $command->getFailedNodes() ?? new DSMap();
+        $command->setFailedNodes($failedNodes);
 
         $exception = self::readExceptionFromServer($request, $response, $e);
 
@@ -1801,7 +1745,6 @@ class RequestExecutor implements CleanCloseable
         }
 
         $failedNodes->put($chosenNode, $exception);
-        $command->setFailedNodes($failedNodes);
 
         if ($nodeIndex === null) {
             //We executed request over a node not in the topology. This means no failover...
@@ -1809,8 +1752,6 @@ class RequestExecutor implements CleanCloseable
         }
 
         if ($this->nodeSelector == null) {
-            // @todo: uncomment this linec
-//            $this->spawnHealthChecks($chosenNode, $nodeIndex);
             return false;
         }
 
@@ -1819,229 +1760,121 @@ class RequestExecutor implements CleanCloseable
 
         $this->nodeSelector->onFailedRequest($nodeIndex);
 
-        // @todo: Uncomment this
-
-//        if ($this->shouldBreadcast($command)) {
-//            $command->setResult($this->broadcast($command, $sessionInfo));
-//            return true;
-//        }
-
-        // @todo: uncomment this
-//        $this->spawnHealthChecks($chosenNode, $nodeIndex);
-
-        $indexAndNodeAndEtag = $this->nodeSelector->getPreferredNodeWithTopology();
-
-        if ($command->failoverTopologyEtag != $this->topologyEtag) {
-            $command->getFailedNodes()->clear();
-            $command->failoverTopologyEtag = $this->topologyEtag;
+        if ($this->shouldBroadcast($command)) {
+            $command->setResult($this->broadcast($command, $sessionInfo));
+            return true;
         }
 
-        if ($command->getFailedNodes()->hasKey($indexAndNodeAndEtag->currentNode)) {
+        $indexAndNode = $this->chooseNodeForRequest($command, $sessionInfo);
+        $topologyEtag = $this->nodeSelector->getTopology()?->getEtag() ?? self::$INITIAL_TOPOLOGY_ETAG;
+
+        if ($command->failoverTopologyEtag != $topologyEtag) {
+            $failedNodes->clear();
+            $command->failoverTopologyEtag = $topologyEtag;
+        }
+
+        if ($failedNodes->hasKey($indexAndNode->currentNode)) {
             return false;
         }
 
-//        onFailedRequestInvoke(url, e, $request, $response);
+        $this->onFailedRequestInvoke($url, $e, $response, $request);
 
-        $executeOptions = new ExecuteOptions();
-        $executeOptions->setNodeIndex($indexAndNodeAndEtag->currentIndex);
-        $executeOptions->setChosenNode($indexAndNodeAndEtag->currentNode);
-        $executeOptions->setShouldRetry($shouldRetry);
-
-        $this->executeOnSpecificNode($command, $sessionInfo, $executeOptions);
+        $this->executeOnNode($indexAndNode->currentIndex, $indexAndNode->currentNode, $command, $sessionInfo, $shouldRetry);
 
         return true;
     }
-//
-//    private <TResult> boolean shouldBroadcast(RavenCommand<TResult> command) {
-//        if (!(command instanceof IBroadcast)) {
-//            return false;
-//        }
-//
-//        List<ServerNode> topologyNodes = getTopologyNodes();
-//
-//        if (topologyNodes == null || topologyNodes.size() < 2) {
-//            return false;
-//        }
-//
-//        return true;
-//    }
-//
-//    public static class BroadcastState<TResult> {
-//        private RavenCommand<TResult> command;
-//        private int index;
-//        private ServerNode node;
-//        private HttpRequestBase request;
-//
-//        public RavenCommand<TResult> getCommand() {
-//            return command;
-//        }
-//
-//        public void setCommand(RavenCommand<TResult> command) {
-//            this.command = command;
-//        }
-//
-//        public int getIndex() {
-//            return index;
-//        }
-//
-//        public void setIndex(int index) {
-//            this.index = index;
-//        }
-//
-//        public ServerNode getNode() {
-//            return node;
-//        }
-//
-//        public void setNode(ServerNode node) {
-//            this.node = node;
-//        }
-//
-//        public HttpRequestBase getRequest() {
-//            return request;
-//        }
-//
-//        public void setRequest(HttpRequestBase request) {
-//            this.request = request;
-//        }
-//    }
-//
-//    private <TResult> TResult broadcast(RavenCommand<TResult> command, SessionInfo sessionInfo) {
-//        if (!(command instanceof IBroadcast)) {
-//            throw new IllegalStateException("You can broadcast only commands that implement 'IBroadcast'.");
-//        }
-//
-//        IBroadcast broadcastCommand = (IBroadcast) command;
-//        final Map<ServerNode, Exception> failedNodes = command.getFailedNodes();
-//
-//        command.setFailedNodes(new HashMap<>()); // clean the current failures
-//        Map<CompletableFuture<Void>, BroadcastState<TResult>> broadcastTasks = new HashMap<>();
-//
-//        try {
-//            sendToAllNodes(broadcastTasks, sessionInfo, broadcastCommand);
-//
-//            return waitForBroadcastResult(command, broadcastTasks);
-//        } finally {
-//            for (Map.Entry<CompletableFuture<Void>, BroadcastState<TResult>> broadcastState : broadcastTasks.entrySet()) {
-//                CompletableFuture<Void> task = broadcastState.getKey();
-//                if (task != null) {
-//                    task.exceptionally(throwable -> {
-//                        int index = broadcastState.getValue().getIndex();
-//                        ServerNode node = _nodeSelector.getTopology().getNodes().get(index);
-//                        if (failedNodes.containsKey(node)) {
-//                            // if other node succeed in broadcast we need to send health checks to the original failed node
-//                            spawnHealthChecks(node, index);
-//                        }
-//                        return null;
-//                    });
-//                }
-//            }
-//        }
-//    }
-//
-//    private <TResult> TResult waitForBroadcastResult(RavenCommand<TResult> command, Map<CompletableFuture<Void>, BroadcastState<TResult>> tasks) {
-//        while (!tasks.isEmpty()) {
-//            Exception error = null;
-//            try {
-//                CompletableFuture.anyOf(tasks.keySet().toArray(new CompletableFuture[0])).get();
-//            } catch (InterruptedException | ExecutionException e) {
-//                error = e;
-//            }
-//
-//            CompletableFuture<Void> completed = tasks
-//                    .keySet()
-//                    .stream()
-//                    .filter(CompletableFuture::isDone)
-//                    .findFirst()
-//                    .orElse(null);
-//
-//            if (error != null) {
-//                BroadcastState<TResult> failed = tasks.get(completed);
-//                ServerNode node = _nodeSelector.getTopology().getNodes().get(failed.index);
-//
-//                command.getFailedNodes().put(node, error.getCause() != null ? (Exception) error.getCause() : error);
-//
-//                _nodeSelector.onFailedRequest(failed.getIndex());
-//                spawnHealthChecks(node, failed.getIndex());
-//
-//                tasks.remove(completed);
-//                continue;
-//            }
-//
-//            for (BroadcastState<TResult> state : tasks.values()) {
-//                HttpRequestBase request = state.getRequest();
-//                if (request != null) {
-//                    request.abort();
-//                }
-//            }
-//
-//            _nodeSelector.restoreNodeIndex(tasks.get(completed).getIndex());
-//            return tasks.get(completed).getCommand().getResult();
-//        }
-//
-//        String exceptions = command
-//                .getFailedNodes()
-//                .entrySet()
-//                .stream()
-//                .map(x -> new UnsuccessfulRequestException(x.getKey().getUrl(), x.getValue()))
-//                .map(Throwable::toString)
-//                .collect(Collectors.joining(", "));
-//
-//        throw new AllTopologyNodesDownException("Broadcasting " + command.getClass().getSimpleName() + " failed: " + exceptions);
-//    }
-//
-//    @SuppressWarnings("unchecked")
-//    private <TResult> void sendToAllNodes(Map<CompletableFuture<Void>, BroadcastState<TResult>> tasks, SessionInfo sessionInfo, IBroadcast command) {
-//        for (int index = 0; index < _nodeSelector.getTopology().getNodes().size(); index++) {
-//            BroadcastState<TResult> state = new BroadcastState<>();
-//            state.setCommand((RavenCommand<TResult>)command.prepareToBroadcast(getConventions()));
-//            state.setIndex(index);
-//            state.setNode(_nodeSelector.getTopology().getNodes().get(index));
-//
-//            state.getCommand().setTimeout(_secondBroadcastAttemptTimeout);
-//
-//            AggressiveCacheOptions callingTheadAggressiveCaching = aggressiveCaching.get();
-//
-//            CompletableFuture<Void> task = CompletableFuture.runAsync(() -> {
-//                AggressiveCacheOptions aggressiveCacheOptionsToRestore = aggressiveCaching.get();
-//
-//                aggressiveCaching.set(callingTheadAggressiveCaching);
-//                try {
-//                    Reference<HttpRequestBase> requestRef = new Reference<>();
-//                    execute(state.getNode(), null, state.getCommand(), false, sessionInfo, requestRef);
-//                    state.setRequest(requestRef.value);
-//                } finally {
-//                    aggressiveCaching.set(aggressiveCacheOptionsToRestore);
-//                }
-//            }, _executorService);
-//            tasks.put(task, state);
-//        }
-//    }
-//
-//    public ServerNode handleServerNotResponsive(String url, ServerNode chosenNode, int nodeIndex, Exception e) {
-//        spawnHealthChecks(chosenNode, nodeIndex);
-//        if (_nodeSelector != null) {
-//            _nodeSelector.onFailedRequest(nodeIndex);
-//        }
-//        CurrentIndexAndNode preferredNode = getPreferredNode();
-//
-//        if (_disableTopologyUpdates) {
-//            performHealthCheck(chosenNode, nodeIndex);
-//        } else {
-//            try {
-//                UpdateTopologyParameters updateParameters = new UpdateTopologyParameters(preferredNode.currentNode);
-//                updateParameters.setTimeoutInMs(0);
-//                updateParameters.setForceUpdate(true);
-//                updateParameters.setDebugTag("handle-server-not-responsive");
-//                updateTopologyAsync(updateParameters).get();
-//            } catch (InterruptedException | ExecutionException ee) {
-//                throw ExceptionsUtils.unwrapException(e);
-//            }
-//        }
-//
-//        onFailedRequestInvoke(url, e);
-//
-//        return preferredNode.currentNode;
-//    }
+
+    private function executeOnNode(?int $nodeIndex, ServerNode $node, RavenCommand $command, ?SessionInfo $sessionInfo, bool $shouldRetry): void
+    {
+        $options = new ExecuteOptions();
+        $options->setNodeIndex($nodeIndex);
+        $options->setChosenNode($node);
+        $options->setShouldRetry($shouldRetry);
+
+        $this->executeOnSpecificNode($command, $sessionInfo, $options);
+    }
+
+    private function markFailedWithNode(RavenCommand $command, ServerNode $chosenNode, ?int $nodeIndex, Throwable $exception): void
+    {
+        if ($nodeIndex !== null) {
+            $this->nodeSelector->onFailedRequest($nodeIndex);
+        }
+
+        if ($command->getFailedNodes() == null) {
+            $command->setFailedNodes(new DSMap());
+        }
+
+        if (!$command->isFailedWithNode($chosenNode)) {
+            $command->getFailedNodes()->put($chosenNode, $exception);
+        }
+    }
+
+    private function shouldBroadcast(RavenCommand $command): bool
+    {
+        if (!$command instanceof BroadcastInterface) {
+            return false;
+        }
+
+        $topologyNodes = $this->getTopologyNodes();
+
+        return $topologyNodes != null && count($topologyNodes) >= 2;
+    }
+
+    // PHP cannot send in parallel: nodes are tried one by one, not yet failed nodes first, first success wins
+    private function broadcast(RavenCommand $command, ?SessionInfo $sessionInfo): mixed
+    {
+        if (!$command instanceof BroadcastInterface) {
+            throw new IllegalStateException("You can broadcast only commands that implement 'BroadcastInterface'.");
+        }
+
+        $previouslyFailedNodes = $command->getFailedNodes() ?? new DSMap();
+        $command->setFailedNodes(new DSMap());
+
+        $nodes = $this->nodeSelector->getTopology()->getNodes()->getArrayCopy();
+        uasort($nodes, fn (ServerNode $a, ServerNode $b) => $previouslyFailedNodes->hasKey($a) <=> $previouslyFailedNodes->hasKey($b));
+
+        foreach ($nodes as $index => $node) {
+            /** @var RavenCommand $broadcastCommand */
+            $broadcastCommand = $command->prepareToBroadcast($this->conventions);
+            $broadcastCommand->setTimeout($this->secondBroadcastAttemptTimeout);
+
+            try {
+                $this->executeOnNode(null, $node, $broadcastCommand, $sessionInfo, false);
+            } catch (Throwable $e) {
+                $command->getFailedNodes()->put($node, $e);
+                $this->nodeSelector->onFailedRequest($index);
+                continue;
+            }
+
+            $this->nodeSelector->restoreNodeIndex($node);
+            return $broadcastCommand->getResult();
+        }
+
+        $errors = [];
+        foreach ($command->getFailedNodes() as $node => $exception) {
+            $errors[] = (new UnsuccessfulRequestException($node->getUrl(), $exception))->getMessage();
+        }
+
+        throw new AllTopologyNodesDownException("Broadcasting " . get_class($command) . " failed: " . implode(", ", $errors));
+    }
+
+    public function handleServerNotResponsive(string $url, ServerNode $chosenNode, int $nodeIndex, Throwable $e): ServerNode
+    {
+        $this->nodeSelector?->onFailedRequest($nodeIndex);
+        $preferredNode = $this->getPreferredNode()->currentNode;
+
+        if (!$this->disableTopologyUpdates) {
+            $updateParameters = new UpdateTopologyParameters($preferredNode);
+            $updateParameters->setTimeoutInMs(0);
+            $updateParameters->setForceUpdate(true);
+            $updateParameters->setDebugTag("handle-server-not-responsive");
+            $this->updateTopologyAsync($updateParameters);
+        }
+
+        $this->onFailedRequestInvoke($url, $e);
+
+        return $preferredNode;
+    }
 //
 //    private void spawnHealthChecks(ServerNode chosenNode, int nodeIndex) {
 //        if (_nodeSelector != null && _nodeSelector.getTopology().getNodes().size() < 2) {
@@ -2127,7 +1960,7 @@ class RequestExecutor implements CleanCloseable
     private static function readExceptionFromServer(
         HttpRequestInterface $request,
         ?HttpResponseInterface $response,
-        ?Exception $e
+        ?Throwable $e
     ): Exception {
 
         if ($response != null) {
@@ -2159,7 +1992,7 @@ class RequestExecutor implements CleanCloseable
         return ExceptionDispatcher::get($exceptionScheme, HttpStatusCode::SERVICE_UNAVAILABLE, $e);
     }
 
-    private static function exceptionToString(Exception $e): string
+    private static function exceptionToString(Throwable $e): string
     {
         $s = get_class($e);
         $message = $e->getMessage();

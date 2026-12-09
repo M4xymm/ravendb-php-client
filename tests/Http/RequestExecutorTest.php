@@ -2,14 +2,26 @@
 
 namespace tests\RavenDB\Http;
 
+use Closure;
+use RavenDB\Documents\Commands\GetNextOperationIdCommand;
+use RavenDB\Documents\Commands\NextIdentityForCommand;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\DocumentStore;
+use RavenDB\Documents\Session\FailedRequestEventArgs;
 use RavenDB\Documents\Session\SucceedRequestEventArgs;
+use RavenDB\Exceptions\AllTopologyNodesDownException;
 use RavenDB\Http\ClusterRequestExecutor;
 use RavenDB\Http\GetDatabaseNamesResponse;
+use RavenDB\Http\HttpClientInterface;
+use RavenDB\Http\HttpRequestInterface;
+use RavenDB\Http\HttpResponse;
+use RavenDB\Http\HttpResponseInterface;
+use RavenDB\Http\NodeSelector;
 use RavenDB\Http\RequestExecutor;
-
+use RavenDB\Http\ServerNode;
+use RavenDB\Http\Topology;
 use RavenDB\ServerWide\Operations\GetDatabaseNamesOperation;
+use RuntimeException;
 use tests\RavenDB\RemoteTestBase;
 
 class RequestExecutorTest extends RemoteTestBase
@@ -70,5 +82,189 @@ class RequestExecutorTest extends RemoteTestBase
         } finally {
             $store->close();
         }
+    }
+
+    public function testFailsOverToNextNodeAndRaisesFailedRequest(): void
+    {
+        $connectionError = new RuntimeException('connection refused');
+        $requests = [];
+        $executor = self::executorWithFakeTransport(['A', 'B'], function (HttpRequestInterface $request) use ($connectionError) {
+            if (self::isNode($request, 'A')) {
+                throw $connectionError;
+            }
+            return self::response(200, '{"Id": 7, "NodeTag": "B"}');
+        }, $requests);
+
+        $failedRequests = [];
+        $executor->addOnFailedRequestListener(function ($sender, FailedRequestEventArgs $args) use (&$failedRequests) {
+            $failedRequests[] = $args;
+        });
+
+        $command = new GetNextOperationIdCommand();
+        $executor->execute($command);
+
+        $this->assertEquals(7, $command->getResult());
+        $this->assertEquals(['A', 'B'], self::nodeTags($requests));
+
+        $this->assertCount(1, $failedRequests);
+        $this->assertEquals('db1', $failedRequests[0]->getDatabase());
+        $this->assertStringStartsWith('http://node-a/', $failedRequests[0]->getUrl());
+        $this->assertSame($connectionError, $failedRequests[0]->getException());
+        $this->assertSame($requests[0], $failedRequests[0]->getRequest());
+        $this->assertNull($failedRequests[0]->getResponse());
+    }
+
+    public function testFailsOverToNextNodeWhenServerIsUnavailable(): void
+    {
+        $requests = [];
+        $executor = self::executorWithFakeTransport(['A', 'B'], function (HttpRequestInterface $request) {
+            return self::isNode($request, 'A')
+                ? self::response(503, '')
+                : self::response(200, '{"Id": 7, "NodeTag": "B"}');
+        }, $requests);
+
+        $failedResponses = [];
+        $executor->addOnFailedRequestListener(function ($sender, FailedRequestEventArgs $args) use (&$failedResponses) {
+            $failedResponses[] = $args->getResponse()->getStatusCode();
+        });
+
+        $command = new GetNextOperationIdCommand();
+        $executor->execute($command);
+
+        $this->assertEquals(7, $command->getResult());
+        $this->assertEquals(['A', 'B'], self::nodeTags($requests));
+        $this->assertEquals([503], $failedResponses);
+        $this->assertEquals('B', $executor->getPreferredNode()->currentNode->getClusterTag());
+    }
+
+    public function testRetriesOnNextNodeWhenTooEarly(): void
+    {
+        $requests = [];
+        $executor = self::executorWithFakeTransport(['A', 'B'], function (HttpRequestInterface $request) {
+            return self::isNode($request, 'A')
+                ? self::response(425, '')
+                : self::response(200, '{"Id": 7, "NodeTag": "B"}');
+        }, $requests);
+
+        $command = new GetNextOperationIdCommand();
+        $executor->execute($command);
+
+        $this->assertEquals(7, $command->getResult());
+        $this->assertEquals(['A', 'B'], self::nodeTags($requests));
+        $this->assertEquals('A', $executor->getPreferredNode()->currentNode->getClusterTag());
+    }
+
+    public function testRefreshesTopologyAndRetriesWhenAllNodesAreGone(): void
+    {
+        $requests = [];
+        $executor = self::executorWithFakeTransport(['A', 'B'], function (HttpRequestInterface $request) {
+            if (str_contains($request->getUrl(), '/topology?')) {
+                return self::response(200, '{"Etag": 2, "Nodes": [{"Url": "http://node-c", "ClusterTag": "C", "Database": "db1", "ServerRole": "Member"}]}');
+            }
+            return self::isNode($request, 'C')
+                ? self::response(200, '{"Id": 7, "NodeTag": "C"}')
+                : self::response(410, '');
+        }, $requests);
+
+        $command = new GetNextOperationIdCommand();
+        $executor->execute($command);
+
+        $this->assertEquals(7, $command->getResult());
+        $this->assertEquals(['A', 'B', 'B', 'C'], self::nodeTags($requests));
+        $this->assertStringContainsString('/topology?', $requests[2]->getUrl());
+        $this->assertEquals(2, $executor->getTopologyEtag());
+    }
+
+    public function testBroadcastReturnsFirstSuccessfulNodeResult(): void
+    {
+        $requests = [];
+        $executor = self::executorWithFakeTransport(['A', 'B', 'C'], function (HttpRequestInterface $request) {
+            return self::isNode($request, 'C')
+                ? self::response(200, '{"NewIdentityValue": 5}')
+                : self::response(503, '');
+        }, $requests);
+
+        $command = new NextIdentityForCommand('users');
+        $executor->execute($command);
+
+        $this->assertEquals(5, $command->getResult());
+        $this->assertEquals(['A', 'B', 'C'], self::nodeTags($requests));
+    }
+
+    public function testBroadcastThrowsWhenAllNodesFail(): void
+    {
+        $requests = [];
+        $executor = self::executorWithFakeTransport(['A', 'B', 'C'], fn () => self::response(503, ''), $requests);
+
+        try {
+            $executor->execute(new NextIdentityForCommand('users'));
+            $this->fail('Expected AllTopologyNodesDownException');
+        } catch (AllTopologyNodesDownException $e) {
+            $this->assertStringStartsWith('Broadcasting ' . NextIdentityForCommand::class . ' failed', $e->getMessage());
+        }
+
+        $this->assertEquals(['A', 'B', 'C', 'A'], self::nodeTags($requests));
+    }
+
+    private static function executorWithFakeTransport(array $tags, Closure $transport, array &$requests): RequestExecutor
+    {
+        $topology = new Topology();
+        $topology->setEtag(1);
+        $topology->setNodes(array_map(function (string $tag) {
+            $node = new ServerNode();
+            $node->setUrl('http://node-' . strtolower($tag));
+            $node->setClusterTag($tag);
+            $node->setDatabase('db1');
+            return $node;
+        }, $tags));
+
+        $httpClient = new class($transport, $requests) implements HttpClientInterface {
+            private Closure $transport;
+            private array $requests;
+
+            public function __construct(Closure $transport, array &$requests)
+            {
+                $this->transport = $transport;
+                $this->requests = &$requests;
+            }
+
+            public function execute(HttpRequestInterface $request): HttpResponseInterface
+            {
+                $this->requests[] = $request;
+                return ($this->transport)($request);
+            }
+        };
+
+        return new class($topology, $httpClient) extends RequestExecutor {
+            private HttpClientInterface $fakeHttpClient;
+
+            public function __construct(Topology $topology, HttpClientInterface $httpClient)
+            {
+                parent::__construct('db1', null, new DocumentConventions());
+                $this->fakeHttpClient = $httpClient;
+                $this->setNodeSelector(new NodeSelector($topology));
+                $this->topologyEtag = $topology->getEtag();
+            }
+
+            protected function createHttpClient(): HttpClientInterface
+            {
+                return $this->fakeHttpClient;
+            }
+        };
+    }
+
+    private static function response(int $statusCode, string $content): HttpResponse
+    {
+        return new HttpResponse($content, $statusCode, []);
+    }
+
+    private static function isNode(HttpRequestInterface $request, string $tag): bool
+    {
+        return str_starts_with($request->getUrl(), 'http://node-' . strtolower($tag) . '/');
+    }
+
+    private static function nodeTags(array $requests): array
+    {
+        return array_map(fn (HttpRequestInterface $request) => strtoupper(substr(parse_url($request->getUrl(), PHP_URL_HOST), 5)), $requests);
     }
 }
