@@ -12,6 +12,7 @@ use RavenDB\Exceptions\RavenException;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Extensions\EntityMapper;
 use RavenDB\Extensions\JsonExtensions;
+use RavenDB\Http\HttpCompressionAlgorithm;
 use RavenDB\Http\LoadBalanceBehavior;
 use RavenDB\Http\ReadBalanceBehavior;
 use RavenDB\Type\Duration;
@@ -120,6 +121,11 @@ class DocumentConventions
     protected int $maxHttpCacheSize;
     protected ?EntityMapper $entityMapper = null;
     private ?bool $useCompression = null;
+    private ?bool $useHttpDecompression = null;
+    private HttpCompressionAlgorithm $httpCompressionAlgorithm = HttpCompressionAlgorithm::Gzip;
+    private ?Closure $createHttpClient = null;
+    private bool $disableTopologyCache = false;
+    private ?string $topologyCacheLocation = null;
     private bool $sendApplicationIdentifier = false;
 
 //    private final BulkInsertConventions _bulkInsert;
@@ -417,6 +423,99 @@ class DocumentConventions
     {
         $this->assertNotFrozen();
         $this->useCompression = $useCompression;
+    }
+
+    /**
+     * Compress the content of HTTP requests using httpCompressionAlgorithm
+     */
+    public function isUseHttpCompression(): bool
+    {
+        return $this->useCompression ?? true;
+    }
+
+    public function setUseHttpCompression(bool $useHttpCompression): void
+    {
+        $this->assertNotFrozen();
+        $this->useCompression = $useHttpCompression;
+    }
+
+    /**
+     * Accept compressed HTTP responses
+     */
+    public function isUseHttpDecompression(): bool
+    {
+        return $this->useHttpDecompression ?? true;
+    }
+
+    public function setUseHttpDecompression(bool $useHttpDecompression): void
+    {
+        $this->assertNotFrozen();
+        $this->useHttpDecompression = $useHttpDecompression;
+    }
+
+    public function getHttpCompressionAlgorithm(): HttpCompressionAlgorithm
+    {
+        return $this->httpCompressionAlgorithm;
+    }
+
+    public function setHttpCompressionAlgorithm(HttpCompressionAlgorithm $httpCompressionAlgorithm): void
+    {
+        $this->assertNotFrozen();
+        $this->httpCompressionAlgorithm = $httpCompressionAlgorithm;
+    }
+
+    /**
+     * @return Closure|null function(array $clientOptions): HttpClientInterface
+     */
+    public function getCreateHttpClient(): ?Closure
+    {
+        return $this->createHttpClient;
+    }
+
+    /**
+     * @param Closure|null $createHttpClient function(array $clientOptions): HttpClientInterface
+     */
+    public function setCreateHttpClient(?Closure $createHttpClient): void
+    {
+        $this->assertNotFrozen();
+        $this->createHttpClient = $createHttpClient;
+    }
+
+    public function isDisableTopologyCache(): bool
+    {
+        return $this->disableTopologyCache;
+    }
+
+    public function setDisableTopologyCache(bool $disableTopologyCache): void
+    {
+        $this->assertNotFrozen();
+        $this->disableTopologyCache = $disableTopologyCache;
+    }
+
+    /**
+     * Location of topology cache files. Defaults to the system temporary directory.
+     */
+    public function getTopologyCacheLocation(): string
+    {
+        return $this->topologyCacheLocation ?? sys_get_temp_dir();
+    }
+
+    public function setTopologyCacheLocation(string $topologyCacheLocation): void
+    {
+        $this->assertNotFrozen();
+
+        if (trim($topologyCacheLocation) === '') {
+            throw new InvalidArgumentException('Topology cache location cannot be empty');
+        }
+
+        $path = realpath($topologyCacheLocation);
+        if ($path === false || !is_dir($path)) {
+            throw new IllegalStateException(
+                'Topology cache location directory does not exist. Please create the directory first.'
+            );
+        }
+
+        $this->topologyCacheLocation = $path;
     }
 
     public function & getEntityMapper(): EntityMapper
