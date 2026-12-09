@@ -7,6 +7,7 @@ class Headers
     public const REQUEST_TIME = "Request-Time";
     public const REFRESH_TOPOLOGY = "Refresh-Topology";
     public const TOPOLOGY_ETAG = "Topology-Etag";
+    public const CLUSTER_TOPOLOGY_ETAG = "Cluster-Topology-Etag";
     public const LAST_KNOWN_CLUSTER_TRANSACTION_INDEX = "Known-Raft-Index";
     public const CLIENT_CONFIGURATION_ETAG = "Client-Configuration-Etag";
     public const REFRESH_CLIENT_CONFIGURATION = "Refresh-Client-Configuration";
