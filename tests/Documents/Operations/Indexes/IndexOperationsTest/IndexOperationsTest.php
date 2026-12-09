@@ -390,47 +390,6 @@ class IndexOperationsTest extends RemoteTestBase
         }
     }
 
-    public function testAutoIndexFieldIndexingCombinesFlags(): void
-    {
-        $store = $this->getDocumentStore();
-        try {
-            $session = $store->openSession();
-            try {
-                $user = new User();
-                $user->setName("Marcin");
-                $session->store($user);
-                $session->saveChanges();
-
-                $highlightings = new Highlightings();
-                $session->query(User::class)
-                    ->search("name", "marcin")
-                    ->highlight("name", 128, 1, null, $highlightings)
-                    ->toList();
-            } finally {
-                $session->close();
-            }
-
-            $getAutoIndex = function () use ($store): AutoIndexDefinition {
-                $record = $store->maintenance()->server()->send(new GetDatabaseRecordOperation($store->getDatabase()));
-                $autoIndexes = $record->getAutoIndexes()->getArrayCopy();
-                $this->assertCount(1, $autoIndexes);
-                return reset($autoIndexes);
-            };
-
-            $autoIndex = $getAutoIndex();
-            $indexing = $autoIndex->getMapFields()["name"]->getIndexing();
-            $searchAndHighlighting = AutoFieldIndexing::combine(AutoFieldIndexing::highlighting(), AutoFieldIndexing::search());
-            $this->assertEquals("Search, Highlighting", $searchAndHighlighting->getValue());
-            $this->assertTrue($indexing->hasFlag($searchAndHighlighting));
-            $this->assertFalse($indexing->hasFlag(AutoFieldIndexing::exact()));
-
-            $this->assertEquals(IndexDefinitionCompareDifferences::NONE, $autoIndex->compare($getAutoIndex()));
-            $this->assertEquals(IndexDefinitionCompareDifferences::ALL, $autoIndex->compare(null));
-        } finally {
-            $store->close();
-        }
-    }
-
     public function testCanListErrors(): void
     {
         $store = $this->getDocumentStore();
@@ -505,6 +464,47 @@ class IndexOperationsTest extends RemoteTestBase
             $this->assertFalse($stats->isStale());
             $this->assertFalse($stats->isInvalidIndex());
             $this->assertCount(0, $stats->getReferencedCollections());
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testAutoIndexFieldIndexingCombinesFlags(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setName("Marcin");
+                $session->store($user);
+                $session->saveChanges();
+
+                $highlightings = new Highlightings();
+                $session->query(User::class)
+                    ->search("name", "marcin")
+                    ->highlight("name", 128, 1, null, $highlightings)
+                    ->toList();
+            } finally {
+                $session->close();
+            }
+
+            $getAutoIndex = function () use ($store): AutoIndexDefinition {
+                $record = $store->maintenance()->server()->send(new GetDatabaseRecordOperation($store->getDatabase()));
+                $autoIndexes = $record->getAutoIndexes()->getArrayCopy();
+                $this->assertCount(1, $autoIndexes);
+                return reset($autoIndexes);
+            };
+
+            $autoIndex = $getAutoIndex();
+            $indexing = $autoIndex->getMapFields()["name"]->getIndexing();
+            $searchAndHighlighting = AutoFieldIndexing::combine(AutoFieldIndexing::highlighting(), AutoFieldIndexing::search());
+            $this->assertEquals("Search, Highlighting", $searchAndHighlighting->getValue());
+            $this->assertTrue($indexing->hasFlag($searchAndHighlighting));
+            $this->assertFalse($indexing->hasFlag(AutoFieldIndexing::exact()));
+
+            $this->assertEquals(IndexDefinitionCompareDifferences::NONE, $autoIndex->compare($getAutoIndex()));
+            $this->assertEquals(IndexDefinitionCompareDifferences::ALL, $autoIndex->compare(null));
         } finally {
             $store->close();
         }
