@@ -2310,16 +2310,16 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         return $queryResult->getLongTotalResults();
     }
 
-//    public boolean any() {
-//        if (isDistinct()) {
-//            // for distinct it is cheaper to do count 1
-//            return executeQueryOperation(1).iterator().hasNext();
-//        }
-//
-//        _take(0);
-//        QueryResult queryResult = getQueryResult();
-//        return queryResult.getTotalResults() > 0;
-//    }
+    public function any(): bool
+    {
+        if ($this->isDistinct()) {
+            // for distinct it is cheaper to do count 1
+            return !empty($this->executeQueryOperation(1));
+        }
+
+        $this->_take(0);
+        return $this->getQueryResult()->getTotalResults() > 0;
+    }
 
     private function executeQueryOperation(?int $take = null): array
     {
@@ -2379,6 +2379,11 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
 
         $lazyQueryOperation = new LazyQueryOperation($this->className, $this->theSession, $this->queryOperation, $this->afterQueryExecutedCallback);
         return $this->theSession->addLazyCountOperation($lazyQueryOperation);
+    }
+
+    public function longCountLazily(): Lazy
+    {
+        return $this->countLazily();
     }
 
 

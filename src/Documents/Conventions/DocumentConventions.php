@@ -4,6 +4,7 @@ namespace RavenDB\Documents\Conventions;
 
 use Closure;
 use RavenDB\Constants\DocumentsMetadata;
+use RavenDB\Documents\Session\OptimisticConcurrencyMode;
 use RavenDB\Type\TypedList;
 use RavenDB\Type\StringList;
 use InvalidArgumentException;
@@ -104,7 +105,9 @@ class DocumentConventions
     private ?Closure $findPhpClass = null;
     private ?Closure $findPhpClassByName = null;
 
-    private bool $useOptimisticConcurrency = false;
+    private OptimisticConcurrencyMode $optimisticConcurrencyMode;
+    private bool $useOptimisticConcurrencyWasSet = false;
+    private bool $optimisticConcurrencyModeWasSet = false;
     private bool $throwIfQueryPageSizeIsNotSet = false;
     protected int $maxNumberOfRequestsPerSession;
 
@@ -251,6 +254,8 @@ class DocumentConventions
         $this->waitForNonStaleResultsTimeout = Duration::ofSeconds(15);
 
         $this->sendApplicationIdentifier = true;
+
+        $this->optimisticConcurrencyMode = OptimisticConcurrencyMode::none();
     }
 
     public function hasExplicitlySetCompressionUsage(): bool
@@ -652,26 +657,58 @@ class DocumentConventions
     }
 
     /**
-     * Whether UseOptimisticConcurrency is set to true by default for all opened sessions
-     *
-     * @return bool - true if optimistic concurrency is enabled
+     * Default optimistic concurrency mode for all opened sessions, unless overridden by SessionOptions.
      */
-    public function isUseOptimisticConcurrency(): bool
+    public function getOptimisticConcurrencyMode(): OptimisticConcurrencyMode
     {
-        return $this->useOptimisticConcurrency;
+        return $this->optimisticConcurrencyMode;
+    }
+
+    /**
+     * @throws IllegalStateException when frozen or when UseOptimisticConcurrency was already set
+     */
+    public function setOptimisticConcurrencyMode(OptimisticConcurrencyMode $optimisticConcurrencyMode): void
+    {
+        $this->assertNotFrozen();
+
+        if ($this->useOptimisticConcurrencyWasSet) {
+            throw new IllegalStateException("OptimisticConcurrencyMode cannot be set when UseOptimisticConcurrency was set. Please use OptimisticConcurrencyMode instead of UseOptimisticConcurrency.");
+        }
+
+        $this->optimisticConcurrencyModeWasSet = true;
+        $this->optimisticConcurrencyMode = $optimisticConcurrencyMode;
     }
 
     /**
      * Whether UseOptimisticConcurrency is set to true by default for all opened sessions
      *
+     * @return bool - true if optimistic concurrency is enabled
+     * @deprecated use getOptimisticConcurrencyMode()
+     */
+    public function isUseOptimisticConcurrency(): bool
+    {
+        return !$this->optimisticConcurrencyMode->isNone();
+    }
+
+    /**
+     * Whether UseOptimisticConcurrency is set to true by default for all opened sessions.
+     * True maps to OptimisticConcurrencyMode::writes(), false to OptimisticConcurrencyMode::none().
+     *
      * @param bool $useOptimisticConcurrency value to set
      *
-     * @throws IllegalStateException
+     * @throws IllegalStateException when frozen or when OptimisticConcurrencyMode was already set
+     * @deprecated use setOptimisticConcurrencyMode()
      */
     public function setUseOptimisticConcurrency(bool $useOptimisticConcurrency): void
     {
         $this->assertNotFrozen();
-        $this->useOptimisticConcurrency = $useOptimisticConcurrency;
+
+        if ($this->optimisticConcurrencyModeWasSet) {
+            throw new IllegalStateException("UseOptimisticConcurrency cannot be set when OptimisticConcurrencyMode was set. Please use OptimisticConcurrencyMode instead of UseOptimisticConcurrency.");
+        }
+
+        $this->useOptimisticConcurrencyWasSet = true;
+        $this->optimisticConcurrencyMode = $useOptimisticConcurrency ? OptimisticConcurrencyMode::writes() : OptimisticConcurrencyMode::none();
     }
 
 
