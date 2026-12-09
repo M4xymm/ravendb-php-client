@@ -22,6 +22,7 @@ class Transformation
     #[SerializedName("Script")]
     private ?string $script = null;
 
+    #[SerializedName("DocumentIdPostfix")]
     private ?string $documentIdPostfix = null;
 
     public function __construct()

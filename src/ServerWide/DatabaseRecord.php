@@ -25,6 +25,7 @@ class DatabaseRecord
 
     #[SerializedName("Encrypted")]
     private bool $encrypted = false;
+    #[SerializedName("EtagForBackup")]
     private int $etagForBackup = 0;
 
     #[SerializedName("DeletionInProgress")]
@@ -42,7 +43,9 @@ class DatabaseRecord
     #[SerializedName("Topology")]
     private ?DatabaseTopology $topology = null;
 
+    #[SerializedName("ConflictSolverConfig")]
     private ConflictSolver $conflictSolverConfig;
+    #[SerializedName("DocumentsCompression")]
     private DocumentsCompressionConfiguration $documentsCompression;
 //    private Map<String, SorterDefinition> sorters = new HashMap<>();
 //    private Map<String, AnalyzerDefinition> analyzers = new HashMap<>();
@@ -51,9 +54,13 @@ class DatabaseRecord
 
     #[SerializedName("AutoIndexes")]
     private ?AutoIndexDefinitionMap $autoIndexes =  null;
+    #[SerializedName("Settings")]
     private array $settings = [];
+    #[SerializedName("Revisions")]
     private RevisionsConfiguration $revisions;
+    #[SerializedName("TimeSeries")]
     private TimeSeriesConfiguration $timeSeries;
+    #[SerializedName("RevisionsForConflicts")]
     private RevisionsCollectionConfiguration $revisionsForConflicts;
 //    private ExpirationConfiguration expiration;
 //    private RefreshConfiguration refresh;
