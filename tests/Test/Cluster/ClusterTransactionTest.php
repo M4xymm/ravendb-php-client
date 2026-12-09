@@ -2,6 +2,7 @@
 
 namespace tests\RavenDB\Test\Cluster;
 
+use RavenDB\Exceptions\CompareExchangeInvalidKeyException;
 use RavenDB\Exceptions\RavenException;
 use Throwable;
 use Exception;
@@ -13,6 +14,28 @@ use RavenDB\Documents\Session\TransactionMode;
 
 class ClusterTransactionTest extends RemoteTestBase
 {
+    public function testCannotManipulateAtomicGuardViaClusterWideSession(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $sessionOptions = new SessionOptions();
+            $sessionOptions->setTransactionMode(TransactionMode::clusterWide());
+
+            $session = $store->openSession($sessionOptions);
+            try {
+                $session->advanced()->clusterTransaction()->createCompareExchangeValue("rvn-atomic/users/2", "foo");
+
+                $this->expectException(CompareExchangeInvalidKeyException::class);
+                $this->expectExceptionMessage("You cannot manipulate the atomic guard 'rvn-atomic/users/2' via the cluster-wide session");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
     public function testCanCreateClusterTransactionRequest(): void
     {
         $store = $this->getDocumentStore();
