@@ -22,7 +22,6 @@ class Headers
     public const INCREMENTAL_TIME_SERIES_PREFIX = "INC:";
     public const X_FORWARDED_FOR = "X-Forwarded-For";
     public const SERVER_STARTUP_TIME = "Server-Startup-Time";
-    public const CLUSTER_TOPOLOGY_ETAG = "Cluster-Topology-Etag";
     public const DATABASE_CLUSTER_TRANSACTION_ID = "Database-Cluster-Tx-Id";
     public const STUDIO_VERSION = "Raven-Studio-Version";
     public const IF_MATCH = "If-Match";

@@ -2,6 +2,7 @@
 
 namespace tests\RavenDB\Test\Issues\RavenDB_23103Test;
 
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use RavenDB\Documents\DocumentStoreInterface;
 use RavenDB\Documents\Operations\DeleteByQueryOperation;
 use RavenDB\Documents\Operations\PatchByQueryOperation;
@@ -77,7 +78,7 @@ class RavenDB_23103Test extends RemoteTestBase
         }
     }
 
-    /** @doesNotPerformAssertions */
+    #[DoesNotPerformAssertions]
     public function testPatchByQueryCompletesWhenTheTimeoutShouldNotThrow(): void
     {
         $store = $this->getStoreWithCompanies();
