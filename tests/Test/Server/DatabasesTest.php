@@ -23,7 +23,6 @@ use RavenDB\ServerWide\Operations\UpdateDatabaseOperation;
 use RavenDB\ServerWide\Operations\UpdateUnusedDatabasesOperation;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\Operations\GetStatisticsOperation;
-use RavenDB\Exceptions\ConcurrencyException;
 use RavenDB\Exceptions\RavenException;
 use RavenDB\Http\ServerNode;
 use RavenDB\ServerWide\DatabaseTopology;
