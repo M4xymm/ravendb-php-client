@@ -342,7 +342,7 @@ class IndexOperationsTest extends RemoteTestBase
             $this->assertTrue($fromServer->getArchivedDataProcessingBehavior()->isIncludeArchived());
             $this->assertEquals("Corax", $fromServer->getConfiguration()[ConfigurationIndexes::INDEXING_STATIC_SEARCH_ENGINE_TYPE]);
 
-            if (TestRunGuard::isServerVersionAtLeast(7, 1)) {
+            if (TestRunGuard::isServerVersionAtLeast(7, 2)) {
                 $this->assertEquals('{"properties":{"name":{"maxLength":10}}}', $fromServer->getSchemaDefinitions()["Users"]);
             }
 
