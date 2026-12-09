@@ -12,6 +12,7 @@ use RavenDB\Documents\Operations\Attachments\StoreAttachmentParameters;
 use RavenDB\Documents\Operations\Attachments\DeleteAttachmentOperation;
 use RavenDB\Exceptions\IllegalStateException;
 use tests\RavenDB\Infrastructure\Entity\User;
+use tests\RavenDB\Infrastructure\TestRunGuard;
 use tests\RavenDB\RemoteTestBase;
 
 class AttachmentsSessionTest extends RemoteTestBase
@@ -454,6 +455,10 @@ class AttachmentsSessionTest extends RemoteTestBase
 
     public function testDeleteAttachmentsInBulk(): void
     {
+        if (version_compare(TestRunGuard::getServerVersionAsString(), '7.2', '<')) {
+            $this->markTestSkipped("Bulk attachment delete requires RavenDB 7.2 or later.");
+        }
+
         $store = $this->getDocumentStore();
         try {
             $session = $store->openSession();
