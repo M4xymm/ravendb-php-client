@@ -27,6 +27,8 @@ use RavenDB\Documents\Operations\Indexes\StartIndexingOperation;
 use RavenDB\Documents\Operations\Indexes\StartIndexOperation;
 use RavenDB\Documents\Operations\Indexes\StopIndexingOperation;
 use RavenDB\Documents\Operations\Indexes\StopIndexOperation;
+use RavenDB\Exceptions\Documents\Indexes\IndexCreationException;
+use RavenDB\Exceptions\Documents\Indexes\IndexDeletionException;
 use RavenDB\Type\StringArray;
 use RavenDB\Type\StringSet;
 use tests\RavenDB\Infrastructure\Entity\User;
@@ -229,6 +231,39 @@ class IndexOperationsTest extends RemoteTestBase
             $newIndexDef = $store->maintenance()->send(new GetIndexOperation($indexDef->getName()));
 
             $this->assertTrue($newIndexDef->getLockMode()->isLockedError());
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testDeletingLockedErrorIndexThrowsIndexDeletionException(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            (new UsersIndex())->execute($store);
+            $store->maintenance()->send(new SetIndexesLockOperation("UsersIndex", IndexLockMode::lockedError()));
+
+            $this->expectException(IndexDeletionException::class);
+            $store->maintenance()->send(new DeleteIndexOperation("UsersIndex"));
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testPuttingIndexesWithClashingNamesThrowsIndexCreationException(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $first = new IndexDefinition();
+            $first->setName("Index_With_Name_Clash");
+            $first->setMaps(["from user in docs.Users select new { user.Name }"]);
+
+            $second = new IndexDefinition();
+            $second->setName("Index/With/Name/Clash");
+            $second->setMaps(["from user in docs.Users select new { user.Name }"]);
+
+            $this->expectException(IndexCreationException::class);
+            $store->maintenance()->send(new PutIndexesOperation($first, $second));
         } finally {
             $store->close();
         }
