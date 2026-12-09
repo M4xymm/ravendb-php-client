@@ -41,7 +41,11 @@ class LazySuggestionQueryOperation
         $request->setCanCacheAggressively(!$this->indexQuery->isDisableCaching() && !$this->indexQuery->isWaitForNonStaleResults());
         $request->setUrl("/queries");
         $request->setMethod("POST");
-        $request->setQuery("?queryHash=" . $this->indexQuery->getQueryHash($this->session->getConventions()->getEntityMapper()));
+        $query = "?queryHash=" . $this->indexQuery->getQueryHash($this->session->getConventions()->getEntityMapper());
+        if (!empty(trim($this->indexQuery->getTag() ?? ''))) {
+            $query .= '&tag=' . rawurlencode($this->indexQuery->getTag());
+        }
+        $request->setQuery($query);
         $request->setContent(new IndexQueryContent($this->session->getConventions(), $this->indexQuery));
 
         return $request;
