@@ -31,9 +31,9 @@ class AddDatabaseNodeCommand extends RavenCommand implements RaftCommandInterfac
     public function createUrl(ServerNode $serverNode): string
     {
         $url = $serverNode->getUrl() . "/admin/databases/node?name=" . $this->databaseName;
-//        if ($node != null) {
-            $url .= "&node=" . ($this->node ?? 'null');
-//        }
+        if ($this->node != null) {
+            $url .= "&node=" . $this->node;
+        }
 
         return $url;
     }
