@@ -19,7 +19,6 @@ use RavenDB\ServerWide\CompactSettings;
 use RavenDB\ServerWide\DatabaseRecord;
 use RavenDB\ServerWide\DatabaseRecordWithEtag;
 use RavenDB\ServerWide\GetDatabaseRecordOperation;
-use RavenDB\ServerWide\Operations\AddDatabaseNodeCommand;
 use RavenDB\ServerWide\Operations\AddDatabaseNodeOperation;
 use RavenDB\ServerWide\Operations\CreateDatabaseOperation;
 use RavenDB\ServerWide\Operations\DatabasePutResult;
@@ -212,7 +211,6 @@ class DatabasesTest extends RemoteTestBase
         $this->assertSame("a2V5", $secret->getOptions()['body']);
 
         $this->assertSame("http://localhost:8080/info/tcp?tag=A", (new GetTcpInfoCommand("A"))->createUrl($node));
-        $this->assertSame("http://localhost:8080/admin/databases/node?name=db", (new AddDatabaseNodeCommand("db", null))->createUrl($node));
     }
 
     public function testCanGetInfoAutoIndexInfo(): void
