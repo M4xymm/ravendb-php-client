@@ -2,7 +2,6 @@
 
 namespace RavenDB\Http;
 
-use Brick\Math\Exception\NumberFormatException;
 use RavenDB\Type\Url;
 use RavenDB\Utils\StringUtils;
 
@@ -100,22 +99,17 @@ class ServerNode
     {
         $this->lastServerVersion = $serverVersion;
         $this->lastServerVersionCheck = 0;
+        $this->supportsAtomicClusterWrites = version_compare($serverVersion, '5.2', '>=');
+    }
 
-        $this->supportsAtomicClusterWrites = false;
+    public function getServerVersion(): string
+    {
+        return $this->lastServerVersion;
+    }
 
-        if ($serverVersion != null) {
-            // @todo: Marcin check following line of code
-            $tokens = str_split("\\.", $serverVersion);
-            try {
-                $major = intval($tokens[0]);
-                $minor = intval($tokens[1]);
-
-                if ($major > 5 || ($major == 5 && $minor >= 2)) {
-                    $this->supportsAtomicClusterWrites = true;
-                }
-            } catch (NumberFormatException $ignore) {
-            }
-        }
+    public function setServerVersion(?string $serverVersion): void
+    {
+        $this->updateServerVersion($serverVersion ?? '');
     }
 
     public function discardServerVersion(): void

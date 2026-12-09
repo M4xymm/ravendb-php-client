@@ -172,8 +172,6 @@ class ClusterRequestExecutor extends RequestExecutor
                 $newTopology->setNodes($nodes);
                 $newTopology->setEtag($results->getEtag());
 
-                $topologyEtag = $results->getEtag();
-
                 if ($this->nodeSelector == null) {
                     $this->nodeSelector = new NodeSelector($newTopology);
 
@@ -186,6 +184,8 @@ class ClusterRequestExecutor extends RequestExecutor
                         $this->nodeSelector->scheduleSpeedTest();
                     }
                 }
+
+                $this->topologyEtag = $this->nodeSelector->getTopology()->getEtag();
 
                 $this->onTopologyUpdatedInvoke($newTopology);
             } catch (Throwable $e) {

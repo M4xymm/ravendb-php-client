@@ -714,7 +714,7 @@ class RequestExecutor implements CleanCloseable
                     return; // we either handled this already in the unsuccessful response or we are throwing
                 }
 
-//                EventHelper.invoke(_onSucceedRequest, this, new SucceedRequestEventArgs(_databaseName, urlRef.value, response, request, attemptNum));
+                EventHelper::invoke($this->onSucceedRequest, $this, new SucceedRequestEventArgs($this->databaseName, $url, $response, $request, $attemptNum));
 
                 $responseDispose = $command->processResponse($this->cache, $response, $request->getUrl());
                 $this->lastReturnedResponse = DateUtils::now();
@@ -1322,6 +1322,15 @@ class RequestExecutor implements CleanCloseable
         HttpRequestInterface $request
     ): HttpResponseInterface {
         $response = $command->send($this->getHttpClient(), $request);
+
+        if ($chosenNode->shouldUpdateServerVersion()) {
+            $serverVersion = $response->getFirstHeader(Headers::SERVER_VERSION);
+            if ($serverVersion != null) {
+                $chosenNode->updateServerVersion($serverVersion);
+            }
+        }
+
+        $this->lastServerVersion = $chosenNode->getLastServerVersion();
 
         return $response;
     }
