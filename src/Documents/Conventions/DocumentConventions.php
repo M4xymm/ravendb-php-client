@@ -22,6 +22,9 @@ use ReflectionException;
 use RuntimeException;
 use Throwable;
 use RavenDB\Documents\Operations\Configuration\ClientConfiguration;
+use RavenDB\Documents\Indexes\RangeType;
+use RavenDB\Documents\Operations\OperationStatusFetchMode;
+use stdClass;
 
 // !status: IN PROGRESS
 class DocumentConventions
@@ -57,7 +60,8 @@ class DocumentConventions
 //    private static final Map<Class, String> _cachedDefaultTypeCollectionNames = new HashMap<>();
     protected static array $cachedDefaultTypeCollectionNames = [];
 
-//    private final List<Tuple<Class, IValueForQueryConverter<Object>>> _listOfQueryValueToObjectConverters = new ArrayList<>();
+    private array $listOfQueryValueToObjectConverters = [];
+    private array $customRangeTypes = [];
 
     private ?ClosureArray $listOfRegisteredIdConventions = null;
 
@@ -67,6 +71,11 @@ class DocumentConventions
 //    private final Map<Class, Field> _idPropertyCache = new HashMap<>();
     protected array $idPropertyCache = [];                  // @todo: check if this is ok?
     private bool $saveEnumsAsIntegers = false;
+    private bool $saveEnumsAsIntegersForPatching = false;
+    private SessionPatchBehavior $sessionPatchBehavior = SessionPatchBehavior::JsonPatch;
+    private OperationStatusFetchMode $operationStatusFetchMode = OperationStatusFetchMode::ChangesApi;
+    private bool $preserveDocumentPropertiesNotFoundOnModel = false;
+    private bool $addIdFieldToDynamicObjects = true;
 
     protected ?string $identityPartsSeparator = null; // @todo: check if this is ok?
 //    private char _identityPartsSeparator;
@@ -88,6 +97,8 @@ class DocumentConventions
     private ?Closure $findCollectionName = null;
 
     private ?Closure $findPhpClassName = null;
+    private ?Closure $findCollectionNameForDynamic = null;
+    private ?Closure $findPhpClassNameForDynamic = null;
 
     private ?Closure $findPhpClass = null;
     private ?Closure $findPhpClassByName = null;
@@ -709,22 +720,103 @@ class DocumentConventions
         $this->identityPartsSeparator = $identityPartsSeparator;
     }
 
-//    /**
-//     * Saves Enums as integers and instruct the Linq provider to query enums as integer values.
-//     * @return true if we should save enums as integers
-//     */
-//    public boolean isSaveEnumsAsIntegers() {
-//        return _saveEnumsAsIntegers;
-//    }
-//
-//    /**
-//     * Saves Enums as integers and instruct the Linq provider to query enums as integer values.
-//     * @param saveEnumsAsIntegers value to set
-//     */
-//    public void setSaveEnumsAsIntegers(boolean saveEnumsAsIntegers) {
-//        assertNotFrozen();
-//        this._saveEnumsAsIntegers = saveEnumsAsIntegers;
-//    }
+    /**
+     * Saves int backed enums as their integer values and queries them as integers.
+     * Other enums are always saved by case name.
+     */
+    public function isSaveEnumsAsIntegers(): bool
+    {
+        return $this->saveEnumsAsIntegers;
+    }
+
+    public function setSaveEnumsAsIntegers(bool $saveEnumsAsIntegers): void
+    {
+        $this->assertNotFrozen();
+        $this->saveEnumsAsIntegers = $saveEnumsAsIntegers;
+    }
+
+    /**
+     * Patches int backed enums as their integer values.
+     */
+    public function isSaveEnumsAsIntegersForPatching(): bool
+    {
+        return $this->saveEnumsAsIntegersForPatching;
+    }
+
+    public function setSaveEnumsAsIntegersForPatching(bool $saveEnumsAsIntegersForPatching): void
+    {
+        $this->assertNotFrozen();
+        $this->saveEnumsAsIntegersForPatching = $saveEnumsAsIntegersForPatching;
+    }
+
+    public function getSessionPatchBehavior(): SessionPatchBehavior
+    {
+        return $this->sessionPatchBehavior;
+    }
+
+    public function setSessionPatchBehavior(SessionPatchBehavior $sessionPatchBehavior): void
+    {
+        $this->assertNotFrozen();
+        $this->sessionPatchBehavior = $sessionPatchBehavior;
+    }
+
+    public function getOperationStatusFetchMode(): OperationStatusFetchMode
+    {
+        return $this->operationStatusFetchMode;
+    }
+
+    public function setOperationStatusFetchMode(OperationStatusFetchMode $operationStatusFetchMode): void
+    {
+        $this->assertNotFrozen();
+        $this->operationStatusFetchMode = $operationStatusFetchMode;
+    }
+
+    public function isPreserveDocumentPropertiesNotFoundOnModel(): bool
+    {
+        return $this->preserveDocumentPropertiesNotFoundOnModel;
+    }
+
+    public function setPreserveDocumentPropertiesNotFoundOnModel(bool $preserveDocumentPropertiesNotFoundOnModel): void
+    {
+        $this->assertNotFrozen();
+        $this->preserveDocumentPropertiesNotFoundOnModel = $preserveDocumentPropertiesNotFoundOnModel;
+    }
+
+    /**
+     * By default, the 'Id' field is added to dynamic (stdClass) objects, this allows to disable this behavior.
+     */
+    public function isAddIdFieldToDynamicObjects(): bool
+    {
+        return $this->addIdFieldToDynamicObjects;
+    }
+
+    public function setAddIdFieldToDynamicObjects(bool $addIdFieldToDynamicObjects): void
+    {
+        $this->assertNotFrozen();
+        $this->addIdFieldToDynamicObjects = $addIdFieldToDynamicObjects;
+    }
+
+    public function getFindCollectionNameForDynamic(): ?Closure
+    {
+        return $this->findCollectionNameForDynamic;
+    }
+
+    public function setFindCollectionNameForDynamic(?Closure $findCollectionNameForDynamic): void
+    {
+        $this->assertNotFrozen();
+        $this->findCollectionNameForDynamic = $findCollectionNameForDynamic;
+    }
+
+    public function getFindPhpClassNameForDynamic(): ?Closure
+    {
+        return $this->findPhpClassNameForDynamic;
+    }
+
+    public function setFindPhpClassNameForDynamic(?Closure $findPhpClassNameForDynamic): void
+    {
+        $this->assertNotFrozen();
+        $this->findPhpClassNameForDynamic = $findPhpClassNameForDynamic;
+    }
 
     /**
      * Default method used when finding a collection name for a type
@@ -786,6 +878,13 @@ class DocumentConventions
     {
         if (empty($entity)) {
             return null;
+        }
+
+        if ($entity instanceof stdClass && $this->findCollectionNameForDynamic !== null) {
+            $collectionName = ($this->findCollectionNameForDynamic)($entity);
+            if ($collectionName !== null) {
+                return $collectionName;
+            }
         }
 
         $className = $entity;
@@ -900,6 +999,13 @@ class DocumentConventions
      */
     public function getPhpClassName(object $entity): ?string
     {
+        if ($entity instanceof stdClass && $this->findPhpClassNameForDynamic !== null) {
+            $className = ($this->findPhpClassNameForDynamic)($entity);
+            if ($className !== null) {
+                return $className;
+            }
+        }
+
         $f = $this->findPhpClassName;
         return $f($entity);
     }
@@ -1088,39 +1194,58 @@ class DocumentConventions
         return $collectionName;
     }
 
-//    @SuppressWarnings("unchecked")
-//    public <T> void registerQueryValueConverter(Class<T> clazz, IValueForQueryConverter<T> converter) {
-//        assertNotFrozen();
-//
-//        int index;
-//        for (index = 0; index < _listOfQueryValueToObjectConverters.size(); index++) {
-//            Tuple<Class, IValueForQueryConverter<Object>> entry = _listOfQueryValueToObjectConverters.get(index);
-//            if (entry.first.isAssignableFrom(clazz)) {
-//                break;
-//            }
-//        }
-//
-//        _listOfQueryValueToObjectConverters.add(index, Tuple.create(clazz, (fieldName, value, forRange, stringValue) -> {
-//            if (clazz.isInstance(value)) {
-//                return converter.tryConvertValueForQuery(fieldName, (T) value, forRange, stringValue);
-//            }
-//            stringValue.value = null;
-//            return false;
-//        }));
-//    }
-//
-//    public boolean tryConvertValueToObjectForQuery(String fieldName, Object value, boolean forRange, Reference<Object> strValue) {
-//        for (Tuple<Class, IValueForQueryConverter<Object>> queryValueConverter : _listOfQueryValueToObjectConverters) {
-//            if (!queryValueConverter.first.isInstance(value)) {
-//                continue;
-//            }
-//
-//            return queryValueConverter.second.tryConvertValueForQuery(fieldName, value, forRange, strValue);
-//        }
-//
-//        strValue.value = null;
-//        return false;
-//    }
+    /**
+     * Registers a converter used when a value of the given class is used in a query.
+     *
+     * @param string $className class (or interface) the converter handles
+     * @param Closure $converter function(string $fieldName, mixed $value, bool $forRange, mixed &$objValue): bool
+     * @param RangeType|null $rangeType range type to associate with the class
+     */
+    public function registerQueryValueConverter(string $className, Closure $converter, ?RangeType $rangeType = null): void
+    {
+        $this->assertNotFrozen();
+
+        $index = count($this->listOfQueryValueToObjectConverters);
+        foreach ($this->listOfQueryValueToObjectConverters as $i => [$registeredClassName]) {
+            if (is_a($className, $registeredClassName, true)) {
+                $index = $i;
+                break;
+            }
+        }
+
+        array_splice($this->listOfQueryValueToObjectConverters, $index, 0, [[$className, $converter]]);
+
+        if ($rangeType !== null) {
+            $this->customRangeTypes[$className] = $rangeType;
+        }
+    }
+
+    public function tryConvertValueToObjectForQuery(string $fieldName, mixed $value, bool $forRange, mixed &$objValue): bool
+    {
+        foreach ($this->listOfQueryValueToObjectConverters as [$className, $converter]) {
+            if ($value instanceof $className) {
+                return $converter($fieldName, $value, $forRange, $objValue);
+            }
+        }
+
+        $objValue = null;
+        return false;
+    }
+
+    public function getRangeType(string $type): RangeType
+    {
+        $type = ltrim($type, '?');
+
+        if ($type === 'int' || is_a($type, Duration::class, true)) {
+            return RangeType::Long;
+        }
+
+        if ($type === 'float') {
+            return RangeType::Double;
+        }
+
+        return $this->customRangeTypes[$type] ?? RangeType::None;
+    }
 
     public function freeze(): void
     {
