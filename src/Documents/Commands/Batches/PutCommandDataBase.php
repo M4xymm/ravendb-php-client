@@ -21,10 +21,10 @@ class PutCommandDataBase implements CommandDataInterface
         string $id,
         ?string $changeVector,
         ?string $originalChangeVector,
-        array $document,
+        ?array $document,
         ?ForceRevisionStrategy $strategy = null
     ) {
-        if (!count($document)) {
+        if ($document === null) {
             throw new IllegalArgumentException("Document cannot be null");
         }
 
