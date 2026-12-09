@@ -4,15 +4,11 @@ namespace RavenDB\Exceptions;
 
 use Throwable;
 
-class UnsuccessfulRequestException extends RavenException
+class UnsuccessfulRequestException extends \RuntimeException
 {
-    public function __construct(string $message, ?Throwable $previous = null)
+    public function __construct(string $message, ?Throwable $cause = null)
     {
-        $message .= " Request to a server has failed.";
-        if ($previous != null) {
-            $message .= " Reason: " . $previous->getMessage();
-        }
-
-        parent::__construct($message, $previous);
+        $suffix = $cause === null ? ' Request to a server has failed.' : ' Request to a server has failed. Reason: ' . $cause->getMessage();
+        parent::__construct($message . $suffix, 0, $cause);
     }
 }
