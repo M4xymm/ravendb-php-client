@@ -3,7 +3,7 @@
 namespace RavenDB\Documents\Indexes\Spatial;
 
 
-use Symfony\Component\Serializer\Annotation\SerializedName;
+use Symfony\Component\Serializer\Attribute\SerializedName;
 
 class SpatialOptions
 {
