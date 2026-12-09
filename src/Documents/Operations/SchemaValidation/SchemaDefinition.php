@@ -2,7 +2,9 @@
 
 namespace RavenDB\Documents\Operations\SchemaValidation;
 
+use DateTimeImmutable;
 use DateTimeInterface;
+use DateTimeZone;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
 class SchemaDefinition
@@ -12,7 +14,12 @@ class SchemaDefinition
     #[SerializedName("Schema")]
     private ?string $schema = null;
     #[SerializedName("LastModifiedTime")]
-    private ?DateTimeInterface $lastModifiedTime = null;
+    private ?DateTimeInterface $lastModifiedTime;
+
+    public function __construct()
+    {
+        $this->lastModifiedTime = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+    }
 
     public function isDisabled(): bool
     {
