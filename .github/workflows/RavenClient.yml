@@ -3,9 +3,10 @@ on:
     schedule:
         -   cron: "0 10 * * 6"
     push:
-        branches: [ v5.4, v6.0, v7.0 ]
+        branches: [ v5.4, v6.0, v7.0, v7.2 ]
     pull_request:
-        branches: [ v5.4, v6.0, v7.0 ]
+        branches: [ v5.4, v6.0, v7.0, v7.2 ]
+    workflow_dispatch:
 
 jobs:
     build:
