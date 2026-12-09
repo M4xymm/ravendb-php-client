@@ -13,6 +13,9 @@ class ExpirationConfiguration
     #[SerializedName("MaxItemsToProcess")]
     private ?int $maxItemsToProcess = null;
 
+    #[SerializedName("MaxItemsToProcess")]
+    private ?int $maxItemsToProcess = null;
+
     public function isDisabled(): bool
     {
         return $this->disabled;
