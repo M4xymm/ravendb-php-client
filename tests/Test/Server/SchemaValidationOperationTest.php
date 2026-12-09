@@ -21,8 +21,8 @@ class SchemaValidationOperationTest extends RemoteTestBase
     {
         parent::setUp();
 
-        if (version_compare(TestRunGuard::getServerVersionAsString(), '7.1', '<')) {
-            $this->markTestSkipped("Schema validation requires RavenDB 7.1 or later.");
+        if (version_compare(TestRunGuard::getServerVersionAsString(), '7.2', '<')) {
+            $this->markTestSkipped("Schema validation requires RavenDB 7.2 or later.");
         }
     }
 
