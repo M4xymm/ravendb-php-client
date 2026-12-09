@@ -26,8 +26,8 @@
         "ramsey/uuid": "^4.2",
         "symfony/http-client": "^6.4.51 || ^7.4.24 || ^8.1.12",
         "symfony/mime": "^6.4.49 || ^7.4.22 || ^8.1.10",
-        "symfony/property-access": "^7.1.4 || ^6.1",
-        "symfony/serializer": "^6.4.51"
+        "symfony/property-access": "^6.4.51 || ^7.4.24 || ^8.1.12",
+        "symfony/serializer": "^6.4.51 || ^7.4.24 || ^8.1.12"
     },
     "require-dev": {
         "phpstan/phpstan": "^0.12.98",
