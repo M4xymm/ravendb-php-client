@@ -346,9 +346,9 @@ class DocumentConventions
     /**
      * Set the wait for indexes after save changes timeout
      * Default: 15 seconds
-     * @param ?Duration $waitForIndexesAfterSaveChangesTimeout wait timeout
+     * @param Duration $waitForIndexesAfterSaveChangesTimeout wait timeout
      */
-    public function setWaitForIndexesAfterSaveChangesTimeout(?Duration $waitForIndexesAfterSaveChangesTimeout): void
+    public function setWaitForIndexesAfterSaveChangesTimeout(Duration $waitForIndexesAfterSaveChangesTimeout): void
     {
         $this->assertNotFrozen();
         $this->waitForIndexesAfterSaveChangesTimeout = $waitForIndexesAfterSaveChangesTimeout;
