@@ -33,7 +33,7 @@ class FacetedIndexTest extends FacetTestBase
 
             $filters = [
                 [
-                    fn(DocumentQueryInterface $q) => $q->whereGreaterThanOrEqual("cost", 100)->andAlso()->whereLessThanOrEqual("cost", 300),
+                    fn(DocumentQueryInterface $q) => $q->whereGreaterThanOrEqual("cost", 100.0)->andAlso()->whereLessThanOrEqual("cost", 300.0),
                     fn(Camera $c) => $c->getCost() >= 100 && $c->getCost() <= 300,
                 ],
                 [
@@ -41,7 +41,7 @@ class FacetedIndexTest extends FacetTestBase
                     fn(Camera $c) => $c->getDateOfListing() > new DateTime("2000-01-01"),
                 ],
                 [
-                    fn(DocumentQueryInterface $q) => $q->whereGreaterThan("megapixels", 5.0)->andAlso()->whereLessThan("cost", 500),
+                    fn(DocumentQueryInterface $q) => $q->whereGreaterThan("megapixels", 5.0)->andAlso()->whereLessThan("cost", 500.0),
                     fn(Camera $c) => $c->getMegapixels() > 5.0 && $c->getCost() < 500,
                 ],
             ];
