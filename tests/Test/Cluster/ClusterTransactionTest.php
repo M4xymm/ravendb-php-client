@@ -128,6 +128,9 @@ class ClusterTransactionTest extends RemoteTestBase
                 $session->store($user1, "users/1");
                 $session->saveChanges();
 
+                $session->delete("users/2");
+                $session->saveChanges();
+
                 $this->expectNotToPerformAssertions();
             } finally {
                 $session->close();
