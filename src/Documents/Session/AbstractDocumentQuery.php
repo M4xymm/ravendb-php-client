@@ -1181,6 +1181,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
     public function _statistics(QueryStatistics &$stats): void
     {
         $stats = $this->getStats();
+        $stats->setRequestedByUser(true);
     }
 
     /**
@@ -1218,6 +1219,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $indexQuery->setQueryParameters($this->queryParameters);
         $indexQuery->setDisableCaching($this->disableCaching);
         $indexQuery->setProjectionBehavior($this->projectionBehavior);
+        $indexQuery->setSkipStatistics(!$this->queryStats->isRequestedByUser());
 
         if ($this->pageSize != null) {
             $indexQuery->setPageSize($this->pageSize);
