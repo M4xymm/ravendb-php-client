@@ -63,6 +63,7 @@ class SpatialOptions
     private float $maxY;
 
     // Circle radius units, only used for geography  indexes
+    #[SerializedName("Units")]
     private SpatialUnits $units;
 
     public function getType(): SpatialFieldType
