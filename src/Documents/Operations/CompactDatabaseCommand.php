@@ -29,6 +29,11 @@ class CompactDatabaseCommand extends RavenCommand
         $this->compactSettings = $compactSettings;
     }
 
+    public function isReadRequest(): bool
+    {
+        return false;
+    }
+
     public function createUrl(ServerNode $serverNode): string
     {
         return $serverNode->getUrl() . "/admin/compact";
@@ -45,5 +50,14 @@ class CompactDatabaseCommand extends RavenCommand
         ];
 
         return new HttpRequest($this->createUrl($serverNode), HttpRequest::POST, $options);
+    }
+
+    public function setResponse(?string $response, bool $fromCache): void
+    {
+        if ($response == null) {
+            self::throwInvalidResponse();
+        }
+
+        $this->result = $this->getMapper()->deserialize($response, OperationIdResult::class, 'json');
     }
 }
