@@ -76,7 +76,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
     protected SessionInfo $sessionInfo;
     public ?BatchOptions $saveChangesOptions = null;
 
-    public bool $disableAtomicDocumentWritesInClusterWideTransaction;
+    public ?bool $disableAtomicDocumentWritesInClusterWideTransaction = null;
 
     protected TransactionMode $transactionMode;
 
