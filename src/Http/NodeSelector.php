@@ -6,6 +6,7 @@ use RavenDB\Exceptions\Database\DatabaseDoesNotExistException;
 use RavenDB\Exceptions\RequestedNodeUnavailableException;
 use RavenDB\Primitives\CleanCloseable;
 use RavenDB\Primitives\Timer;
+use RavenDB\Utils\AtomicInteger;
 use RavenDB\Utils\StringUtils;
 
 class NodeSelector implements CleanCloseable
@@ -31,6 +32,16 @@ class NodeSelector implements CleanCloseable
         }
 
         $this->state->failures[$nodeIndex]->incrementAndGet();
+    }
+
+    public function restoreNodeIndex(ServerNode $node): void
+    {
+        $nodeIndex = array_search($node, $this->state->nodes->getArrayCopy(), true);
+        if ($nodeIndex === false) {
+            return;
+        }
+
+        $this->state->failures[$nodeIndex] = new AtomicInteger(0);
     }
 
     public function onUpdateTopology(?Topology $topology, bool $forceUpdate = false): bool
