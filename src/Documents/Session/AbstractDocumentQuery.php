@@ -1218,6 +1218,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $indexQuery->setQueryParameters($this->queryParameters);
         $indexQuery->setDisableCaching($this->disableCaching);
         $indexQuery->setProjectionBehavior($this->projectionBehavior);
+        $indexQuery->setTag($this->queryTag);
 
         if ($this->pageSize != null) {
             $indexQuery->setPageSize($this->pageSize);
@@ -1844,13 +1845,13 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         return $this->filterTokens;
     }
 
-    protected function updateFieldsToFetchToken(FieldsToFetchToken $fieldsToFetch): void
+    protected function updateFieldsToFetchToken(FieldsToFetchToken $fieldsToFetch, bool $hadInclude = false): void
     {
         $this->fieldsToFetchToken = $fieldsToFetch;
 
         if ($this->selectTokens->isEmpty()) {
             $this->selectTokens->append($fieldsToFetch);
-        } else {
+        } else if (!$hadInclude) {
             $fetchToken = null;
             $idx = null;
             foreach ($this->selectTokens as $index => $token) {
@@ -2042,6 +2043,13 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
     public function _noCaching(): void
     {
         $this->disableCaching = true;
+    }
+
+    protected ?string $queryTag = null;
+
+    public function _withTag(?string $tag): void
+    {
+        $this->queryTag = $tag;
     }
 
     protected ?QueryTimings $queryTimings = null;
