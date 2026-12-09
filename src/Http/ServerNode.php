@@ -129,6 +129,7 @@ class ServerNode
             $serverNode = new ServerNode();
             $serverNode->setUrl($value);
             $serverNode->setClusterTag($key);
+            $serverNode->setServerRole(ServerNodeRole::member());
             $nodes->append($serverNode);
         }
 
@@ -136,6 +137,7 @@ class ServerNode
             $serverNode = new ServerNode();
             $serverNode->setUrl($value);
             $serverNode->setClusterTag($key);
+            $serverNode->setServerRole(ServerNodeRole::member());
             $nodes->append($serverNode);
         }
 

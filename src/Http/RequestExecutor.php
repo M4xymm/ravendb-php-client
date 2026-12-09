@@ -17,6 +17,7 @@ use RavenDB\Exceptions\RavenTimeoutException;
 use RavenDB\Exceptions\TimeoutException;
 use RavenDB\Extensions\HttpExtensions;
 use RavenDB\Documents\Conventions\DocumentConventions;
+use RavenDB\Documents\Operations\DatabaseHealthCheckCommand;
 use RavenDB\Documents\Session\BeforeRequestEventArgs;
 use RavenDB\Documents\Session\FailedRequestEventArgs;
 use RavenDB\Documents\Session\SessionInfo;
@@ -35,6 +36,8 @@ use RavenDB\Primitives\CleanCloseable;
 use RavenDB\Primitives\ClosureArray;
 use RavenDB\Primitives\EventHelper;
 use RavenDB\Primitives\ExceptionsUtils;
+use RavenDB\Primitives\Timer;
+use RavenDB\Exceptions\RequestedNodeUnavailableException;
 use RavenDB\ServerWide\Commands\GetDatabaseTopologyCommand;
 use RavenDB\Type\Duration;
 use RavenDB\Type\Url;
@@ -78,6 +81,17 @@ class RequestExecutor implements CleanCloseable
 //    private final Semaphore _updateClientConfigurationSemaphore = new Semaphore(1);
 //
 //    private final ConcurrentMap<ServerNode, NodeStatus> _failedNodesTimers = new ConcurrentHashMap<>();
+
+    private const UPDATE_TOPOLOGY_PERIOD_IN_MS = 300_000;
+    private const FAILED_NODE_INITIAL_CHECK_IN_MS = 100;
+    private const FAILED_NODE_MAX_CHECK_IN_MS = 5_000;
+
+    private Closure $clock;
+    private ?Timer $updateTopologyTimer = null;
+    /** @var array<string, Timer> */
+    private array $failedNodesTimers = [];
+    private bool $runningDueTimers = false;
+    protected string $topologyHeaderName = Headers::TOPOLOGY_ETAG;
 
     private string $databaseName;
 
@@ -366,6 +380,7 @@ class RequestExecutor implements CleanCloseable
         $this->databaseName = $databaseName ?? '';
         $this->authOptions = $authOptions;
 
+        $this->clock = Timer::monotonicClock();
         $this->lastReturnedResponse = DateUtils::now();
         $this->conventions = clone $conventions;
         $this->defaultTimeout = $conventions->getRequestTimeout();
@@ -440,7 +455,7 @@ class RequestExecutor implements CleanCloseable
 
         $topology->setNodes([$serverNode]);
 
-        $executor->setNodeSelector(new NodeSelector($topology));
+        $executor->setNodeSelector(new NodeSelector($topology, $executor->timerClock()));
         $executor->topologyEtag = self::$INITIAL_TOPOLOGY_ETAG;
         $executor->disableTopologyUpdates = true;
         $executor->disableClientConfigurationUpdates = true;
@@ -530,13 +545,13 @@ class RequestExecutor implements CleanCloseable
                 $topology = $command->getResult();
 
                 if ($this->nodeSelector == null) {
-                    $this->nodeSelector = new NodeSelector($topology);
+                    $this->nodeSelector = new NodeSelector($topology, $this->timerClock());
 
                     if ($this->conventions->getReadBalanceBehavior()->isFastestNode()) {
                         $this->nodeSelector->scheduleSpeedTest();
                     }
                 } else if ($this->nodeSelector->onUpdateTopology($topology, $parameters->isForceUpdate())) {
-//                    $this->disposeAllFailedNodesTimers();
+                    $this->disposeAllFailedNodesTimers();
                     if ($this->conventions->getReadBalanceBehavior()->isFastestNode()) {
                         $this->nodeSelector->scheduleSpeedTest();
                     }
@@ -576,6 +591,8 @@ class RequestExecutor implements CleanCloseable
             $topologyUpdate();
             $this->_firstTopologyUpdate = null;
         }
+
+        $this->runDueTimers();
 
         $currentIndexAndNode = $this->chooseNodeForRequest($command, $sessionInfo);
 
@@ -911,8 +928,8 @@ class RequestExecutor implements CleanCloseable
 
                     $this->updateTopologyAsync($updateParameters);
 
-//                    initializeUpdateTopologyTimer();
-//
+                    $this->initializeUpdateTopologyTimer();
+
                     $this->topologyTakenFromNode = $serverNode;
                     return;
                 } catch (Throwable $e) {
@@ -951,10 +968,10 @@ class RequestExecutor implements CleanCloseable
 
             $topology->setNodes($topologyNodes);
 
-            $this->nodeSelector = new NodeSelector($topology);
+            $this->nodeSelector = new NodeSelector($topology, $this->timerClock());
 
             if (!empty($initialUrls)) {
-//                $this->initializeUpdateTopologyTimer();
+                $this->initializeUpdateTopologyTimer();
                 return;
             }
 
@@ -1286,7 +1303,9 @@ class RequestExecutor implements CleanCloseable
         ?SessionInfo $sessionInfo,
         HttpRequestInterface $request
     ): HttpResponseInterface {
-        $response = $command->send($this->getHttpClient(), $request);
+        $response = $this->shouldExecuteOnAll($chosenNode, $command)
+            ? $this->executeOnAllToFigureOutTheFastest($chosenNode, $command, $request)
+            : $command->send($this->getHttpClient(), $request);
 
         if ($chosenNode->shouldUpdateServerVersion()) {
             $serverVersion = $response->getFirstHeader(Headers::SERVER_VERSION);
@@ -1352,7 +1371,7 @@ class RequestExecutor implements CleanCloseable
         }
 
         if (!$this->disableTopologyUpdates) {
-            $request->addHeader(Headers::TOPOLOGY_ETAG, strval($this->topologyEtag));
+            $request->addHeader($this->topologyHeaderName, strval($this->topologyEtag));
         }
 
         if ($request->getFirstHeader(Headers::CLIENT_VERSION) == null) {
@@ -1752,6 +1771,7 @@ class RequestExecutor implements CleanCloseable
         }
 
         if ($this->nodeSelector == null) {
+            $this->spawnHealthChecks($chosenNode);
             return false;
         }
 
@@ -1764,6 +1784,8 @@ class RequestExecutor implements CleanCloseable
             $command->setResult($this->broadcast($command, $sessionInfo));
             return true;
         }
+
+        $this->spawnHealthChecks($chosenNode);
 
         $indexAndNode = $this->chooseNodeForRequest($command, $sessionInfo);
         $topologyEtag = $this->nodeSelector->getTopology()?->getEtag() ?? self::$INITIAL_TOPOLOGY_ETAG;
@@ -1843,10 +1865,14 @@ class RequestExecutor implements CleanCloseable
             } catch (Throwable $e) {
                 $command->getFailedNodes()->put($node, $e);
                 $this->nodeSelector->onFailedRequest($index);
+                $this->spawnHealthChecks($node);
                 continue;
             }
 
             $this->nodeSelector->restoreNodeIndex($node);
+            foreach ($previouslyFailedNodes as $failedNode => $exception) {
+                $this->spawnHealthChecks($failedNode);
+            }
             return $broadcastCommand->getResult();
         }
 
@@ -1860,10 +1886,13 @@ class RequestExecutor implements CleanCloseable
 
     public function handleServerNotResponsive(string $url, ServerNode $chosenNode, int $nodeIndex, Throwable $e): ServerNode
     {
+        $this->spawnHealthChecks($chosenNode);
         $this->nodeSelector?->onFailedRequest($nodeIndex);
         $preferredNode = $this->getPreferredNode()->currentNode;
 
-        if (!$this->disableTopologyUpdates) {
+        if ($this->disableTopologyUpdates) {
+            $this->performHealthCheck($chosenNode, $nodeIndex);
+        } else {
             $updateParameters = new UpdateTopologyParameters($preferredNode);
             $updateParameters->setTimeoutInMs(0);
             $updateParameters->setForceUpdate(true);
@@ -2010,6 +2039,9 @@ class RequestExecutor implements CleanCloseable
         }
 
         $this->disposed = true;
+        $this->updateTopologyTimer?->close();
+        $this->disposeAllFailedNodesTimers();
+        $this->nodeSelector?->close();
 //        cache.close();
 //
 //        if (_updateTopologyTimer != null) {
@@ -2137,6 +2169,221 @@ class RequestExecutor implements CleanCloseable
 //    }
 
 
+    public function setClock(Closure $clock): void
+    {
+        $this->clock = $clock;
+        $this->updateTopologyTimer?->change(self::UPDATE_TOPOLOGY_PERIOD_IN_MS, self::UPDATE_TOPOLOGY_PERIOD_IN_MS);
+    }
+
+    protected function timerClock(): Closure
+    {
+        return fn(): float => ($this->clock)();
+    }
+
+    private function runDueTimers(): void
+    {
+        if ($this->runningDueTimers || $this->disposed) {
+            return;
+        }
+
+        $this->runningDueTimers = true;
+        try {
+            $this->updateTopologyTimer?->runIfDue();
+            foreach ($this->failedNodesTimers as $timer) {
+                $timer->runIfDue();
+            }
+            $this->nodeSelector?->runDueTimers();
+        } finally {
+            $this->runningDueTimers = false;
+        }
+    }
+
+    private function initializeUpdateTopologyTimer(): void
+    {
+        $this->updateTopologyTimer ??= new Timer(
+            fn() => $this->updateTopologyCallback(),
+            self::UPDATE_TOPOLOGY_PERIOD_IN_MS,
+            self::UPDATE_TOPOLOGY_PERIOD_IN_MS,
+            $this->timerClock()
+        );
+    }
+
+    private function updateTopologyCallback(): void
+    {
+        $topology = $this->nodeSelector?->getTopology();
+        if ($topology == null) {
+            return;
+        }
+
+        foreach ($topology->getNodes() as $serverNode) {
+            if (!$serverNode->getServerRole()->isMember()) {
+                continue;
+            }
+
+            try {
+                $parameters = new UpdateTopologyParameters($serverNode);
+                $parameters->setTimeoutInMs(0);
+                $parameters->setDebugTag("timer-callback-node-" . $serverNode->getClusterTag());
+                $this->updateTopologyAsync($parameters);
+            } catch (Throwable) {
+            }
+        }
+    }
+
+    private static function failedNodeKey(ServerNode $node): string
+    {
+        return $node->getUrl() . '|' . $node->getDatabase();
+    }
+
+    private function spawnHealthChecks(ServerNode $chosenNode): void
+    {
+        if ($this->nodeSelector != null && count($this->nodeSelector->getTopology()->getNodes()) < 2) {
+            return;
+        }
+
+        $key = self::failedNodeKey($chosenNode);
+        if (array_key_exists($key, $this->failedNodesTimers)) {
+            return;
+        }
+
+        $period = self::FAILED_NODE_INITIAL_CHECK_IN_MS;
+        $timer = null;
+        $timer = new Timer(function () use ($chosenNode, &$period, &$timer) {
+            if (!$this->checkNodeStatus($chosenNode)) {
+                $period = min($period + self::FAILED_NODE_INITIAL_CHECK_IN_MS, self::FAILED_NODE_MAX_CHECK_IN_MS);
+                $timer->change($period);
+            }
+        }, $period, null, $this->timerClock());
+
+        $this->failedNodesTimers[$key] = $timer;
+    }
+
+    private function checkNodeStatus(ServerNode $failedNode): bool
+    {
+        if ($this->nodeSelector == null) {
+            return false;
+        }
+
+        $key = self::failedNodeKey($failedNode);
+
+        try {
+            $indexAndNode = $this->nodeSelector->getRequestedNode($failedNode->getClusterTag() ?? '');
+        } catch (DatabaseDoesNotExistException|RequestedNodeUnavailableException) {
+            $this->removeFailedNodeTimer($key);
+            return true;
+        }
+
+        try {
+            $this->performHealthCheck($indexAndNode->currentNode, $indexAndNode->currentIndex);
+        } catch (Throwable) {
+            return false;
+        }
+
+        $this->removeFailedNodeTimer($key);
+        $this->nodeSelector->restoreNodeIndex($indexAndNode->currentNode);
+        return true;
+    }
+
+    private function removeFailedNodeTimer(string $key): void
+    {
+        if (array_key_exists($key, $this->failedNodesTimers)) {
+            $this->failedNodesTimers[$key]->close();
+            unset($this->failedNodesTimers[$key]);
+        }
+    }
+
+    protected function disposeAllFailedNodesTimers(): void
+    {
+        foreach ($this->failedNodesTimers as $timer) {
+            $timer->close();
+        }
+        $this->failedNodesTimers = [];
+    }
+
+    protected function performHealthCheck(ServerNode $serverNode, int $nodeIndex): void
+    {
+        $this->executeHealthCheckCommand(new DatabaseHealthCheckCommand(), $serverNode, $nodeIndex);
+    }
+
+    protected function executeHealthCheckCommand(RavenCommand $command, ServerNode $serverNode, int $nodeIndex): void
+    {
+        $options = new ExecuteOptions();
+        $options->setChosenNode($serverNode);
+        $options->setNodeIndex($nodeIndex);
+        $options->setShouldRetry(false);
+        $this->execute($command, null, $options);
+    }
+
+    public function inSpeedTestPhase(): bool
+    {
+        return $this->nodeSelector?->inSpeedTestPhase() ?? false;
+    }
+
+    private function shouldExecuteOnAll(ServerNode $chosenNode, RavenCommand $command): bool
+    {
+        return $this->conventions->getReadBalanceBehavior()->isFastestNode()
+            && $this->nodeSelector != null
+            && $this->nodeSelector->inSpeedTestPhase()
+            && count($this->nodeSelector->getTopology()->getNodes()) > 1
+            && $command->isReadRequest()
+            && $command->getResponseType()->isObject()
+            && !($command instanceof BroadcastInterface);
+    }
+
+    // shortcut: nodes are timed one after another instead of raced concurrently, upgrade if the HTTP layer gains concurrent sends
+    private function executeOnAllToFigureOutTheFastest(ServerNode $chosenNode, RavenCommand $command, HttpRequestInterface $preferredRequest): HttpResponseInterface
+    {
+        $nodes = $this->nodeSelector->getTopology()->getNodes();
+        $preferredResponse = null;
+        $preferredException = null;
+        $fastestIndex = null;
+        $fastestDuration = INF;
+
+        foreach ($nodes as $index => $node) {
+            $isPreferred = $node->getClusterTag() == $chosenNode->getClusterTag();
+            if (!$isPreferred && !$this->nodeSelector->nodeIsAvailable($index)) {
+                continue;
+            }
+
+            $start = ($this->clock)();
+            try {
+                if ($isPreferred) {
+                    $response = $command->send($this->getHttpClient(), $preferredRequest);
+                } else {
+                    $this->numberOfServerRequests->incrementAndGet();
+                    $request = $this->createRequest($node, $command);
+                    $request->setOptions(array_merge($request->getOptions(), array_intersect_key($preferredRequest->getOptions(), ['timeout' => true])));
+                    $this->setRequestHeaders(null, null, $request);
+                    $response = $command->send($this->getHttpClient(), $request);
+                }
+            } catch (Throwable $e) {
+                if ($isPreferred) {
+                    $preferredException = $e;
+                }
+                continue;
+            }
+
+            $duration = ($this->clock)() - $start;
+            if ($duration < $fastestDuration) {
+                $fastestDuration = $duration;
+                $fastestIndex = $index;
+            }
+            if ($isPreferred) {
+                $preferredResponse = $response;
+            }
+        }
+
+        if ($fastestIndex !== null) {
+            $this->nodeSelector->recordFastest($fastestIndex, $nodes[$fastestIndex]);
+        }
+
+        if ($preferredException !== null) {
+            throw $preferredException;
+        }
+
+        return $preferredResponse ?? $command->send($this->getHttpClient(), $preferredRequest);
+    }
+
     public function getPreferredNode(): CurrentIndexAndNode
     {
         $this->ensureNodeSelector();
@@ -2170,7 +2417,7 @@ class RequestExecutor implements CleanCloseable
             $topology->setNodes($this->getTopologyNodes());
             $topology->setEtag($this->topologyEtag);
 
-            $this->nodeSelector = new NodeSelector($topology);
+            $this->nodeSelector = new NodeSelector($topology, $this->timerClock());
         }
     }
 
