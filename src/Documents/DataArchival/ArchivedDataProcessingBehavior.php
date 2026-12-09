@@ -6,9 +6,9 @@ use RavenDB\Type\ValueObjectInterface;
 
 class ArchivedDataProcessingBehavior implements ValueObjectInterface
 {
-    public const EXCLUDE_ARCHIVED = 'ExcludeArchived';
-    public const INCLUDE_ARCHIVED = 'IncludeArchived';
-    public const ARCHIVED_ONLY = 'ArchivedOnly';
+    private const EXCLUDE_ARCHIVED = 'ExcludeArchived';
+    private const INCLUDE_ARCHIVED = 'IncludeArchived';
+    private const ARCHIVED_ONLY = 'ArchivedOnly';
 
     private string $value;
 
