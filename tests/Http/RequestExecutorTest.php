@@ -4,6 +4,8 @@ namespace tests\RavenDB\Http;
 
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\DocumentStore;
+use RavenDB\Documents\Session\SucceedRequestEventArgs;
+use RavenDB\Http\ClusterRequestExecutor;
 use RavenDB\Http\GetDatabaseNamesResponse;
 use RavenDB\Http\RequestExecutor;
 
@@ -31,6 +33,11 @@ class RequestExecutorTest extends RemoteTestBase
 //            );
             $executor = RequestExecutor::create($store->getUrls(), $store->getDatabase(), $store->getAuthOptions(), $conventions);
 
+            $succeededUrls = [];
+            $executor->addOnSucceedRequestListener(function ($sender, SucceedRequestEventArgs $event) use (&$succeededUrls) {
+                $succeededUrls[] = $event->getUrl();
+            });
+
             $databaseNamesOperation = new GetDatabaseNamesOperation(0, 20);
 
             $command = $databaseNamesOperation->getCommand($conventions);
@@ -40,6 +47,26 @@ class RequestExecutorTest extends RemoteTestBase
             $dbNames = $command->getResult();
 
             $this->assertContains($store->getDatabase(), $dbNames->toArray());
+
+            $this->assertNotEmpty($succeededUrls);
+
+            $this->assertNotEmpty($executor->getLastServerVersion());
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testClusterExecutorTracksTopologyEtag(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $conventions = new DocumentConventions();
+            $executor = ClusterRequestExecutor::create($store->getUrls(), null, $store->getAuthOptions(), $conventions);
+
+            $command = (new GetDatabaseNamesOperation(0, 20))->getCommand($conventions);
+            $executor->execute($command);
+
+            $this->assertGreaterThan(0, $executor->getTopologyEtag());
         } finally {
             $store->close();
         }
