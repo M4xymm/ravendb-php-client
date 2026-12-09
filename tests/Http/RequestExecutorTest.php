@@ -7,6 +7,7 @@ use RavenDB\Documents\Commands\GetNextOperationIdCommand;
 use RavenDB\Documents\Commands\NextIdentityForCommand;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\DocumentStore;
+use RavenDB\Documents\Session\BeforeRequestEventArgs;
 use RavenDB\Documents\Session\FailedRequestEventArgs;
 use RavenDB\Documents\Session\SucceedRequestEventArgs;
 use RavenDB\Exceptions\AllTopologyNodesDownException;
@@ -17,8 +18,10 @@ use RavenDB\Http\HttpRequestInterface;
 use RavenDB\Http\HttpResponse;
 use RavenDB\Http\HttpResponseInterface;
 use RavenDB\Http\NodeSelector;
+use RavenDB\Http\ReadBalanceBehavior;
 use RavenDB\Http\RequestExecutor;
 use RavenDB\Http\ServerNode;
+use RavenDB\Http\ServerNodeRole;
 use RavenDB\Http\Topology;
 use RavenDB\ServerWide\Operations\GetDatabaseNamesOperation;
 use RuntimeException;
@@ -79,6 +82,15 @@ class RequestExecutorTest extends RemoteTestBase
             $executor->execute($command);
 
             $this->assertGreaterThan(0, $executor->getTopologyEtag());
+
+            $headers = null;
+            $executor->addOnBeforeRequestListener(function ($sender, BeforeRequestEventArgs $event) use (&$headers) {
+                $headers = $event->getRequest()->getOptions()['headers'];
+            });
+            $executor->execute((new GetDatabaseNamesOperation(0, 20))->getCommand($conventions));
+
+            $this->assertEquals($executor->getTopologyEtag(), $headers['Cluster-Topology-Etag']);
+            $this->assertArrayNotHasKey('Topology-Etag', $headers);
         } finally {
             $store->close();
         }
@@ -206,7 +218,81 @@ class RequestExecutorTest extends RemoteTestBase
         $this->assertEquals(['A', 'B', 'C', 'A'], self::nodeTags($requests));
     }
 
-    private static function executorWithFakeTransport(array $tags, Closure $transport, array &$requests): RequestExecutor
+    public function testRechecksFailedNodeWithBackoffAndRestoresIt(): void
+    {
+        $nodeAIsUp = false;
+        $requests = [];
+        $executor = self::executorWithFakeTransport(['A', 'B'], function (HttpRequestInterface $request) use (&$nodeAIsUp) {
+            if (self::isNode($request, 'A') && !$nodeAIsUp) {
+                throw new RuntimeException('connection refused');
+            }
+            return str_ends_with($request->getUrl(), '/healthcheck')
+                ? self::response(200, '')
+                : self::response(200, '{"Id": 7, "NodeTag": "B"}');
+        }, $requests);
+
+        $now = 0;
+        $executor->setClock(function () use (&$now) {
+            return $now;
+        });
+        $healthChecks = function () use (&$requests) {
+            return count(array_filter($requests, fn (HttpRequestInterface $request) => str_ends_with($request->getUrl(), '/healthcheck')));
+        };
+
+        $executor->execute(new GetNextOperationIdCommand());
+        $this->assertFalse($executor->getNodeSelector()->nodeIsAvailable(0));
+
+        $now = 99;
+        $executor->execute(new GetNextOperationIdCommand());
+        $this->assertEquals(0, $healthChecks());
+
+        $now = 100;
+        $executor->execute(new GetNextOperationIdCommand());
+        $this->assertEquals(1, $healthChecks());
+        $this->assertFalse($executor->getNodeSelector()->nodeIsAvailable(0));
+
+        $now = 299;
+        $executor->execute(new GetNextOperationIdCommand());
+        $this->assertEquals(1, $healthChecks());
+
+        $nodeAIsUp = true;
+        $now = 300;
+        $executor->execute(new GetNextOperationIdCommand());
+        $this->assertEquals(2, $healthChecks());
+        $this->assertTrue($executor->getNodeSelector()->nodeIsAvailable(0));
+        $this->assertEquals('A', self::nodeTags($requests)[count($requests) - 1]);
+    }
+
+    public function testFastestNodeSpeedTestPicksTheFastestNode(): void
+    {
+        $conventions = new DocumentConventions();
+        $conventions->setReadBalanceBehavior(ReadBalanceBehavior::fastestNode());
+
+        $now = 0;
+        $requests = [];
+        $executor = self::executorWithFakeTransport(['A', 'B'], function (HttpRequestInterface $request) use (&$now) {
+            $now += self::isNode($request, 'A') ? 10 : 3;
+            return self::response(200, '{"Databases": ["db1"]}');
+        }, $requests, $conventions);
+        $executor->setClock(function () use (&$now) {
+            return $now;
+        });
+
+        $executor->getNodeSelector()->scheduleSpeedTest();
+        for ($i = 0; $i < 10; $i++) {
+            $executor->execute((new GetDatabaseNamesOperation(0, 20))->getCommand($conventions));
+        }
+
+        $this->assertFalse($executor->inSpeedTestPhase());
+        $this->assertEquals('B', $executor->getFastestNode()->currentNode->getClusterTag());
+        $this->assertCount(20, $requests);
+
+        $executor->execute((new GetDatabaseNamesOperation(0, 20))->getCommand($conventions));
+        $this->assertEquals('B', self::nodeTags($requests)[20]);
+        $this->assertCount(21, $requests);
+    }
+
+    private static function executorWithFakeTransport(array $tags, Closure $transport, array &$requests, ?DocumentConventions $conventions = null): RequestExecutor
     {
         $topology = new Topology();
         $topology->setEtag(1);
@@ -215,6 +301,7 @@ class RequestExecutorTest extends RemoteTestBase
             $node->setUrl('http://node-' . strtolower($tag));
             $node->setClusterTag($tag);
             $node->setDatabase('db1');
+            $node->setServerRole(ServerNodeRole::member());
             return $node;
         }, $tags));
 
@@ -235,14 +322,14 @@ class RequestExecutorTest extends RemoteTestBase
             }
         };
 
-        return new class($topology, $httpClient) extends RequestExecutor {
+        return new class($topology, $httpClient, $conventions ?? new DocumentConventions()) extends RequestExecutor {
             private HttpClientInterface $fakeHttpClient;
 
-            public function __construct(Topology $topology, HttpClientInterface $httpClient)
+            public function __construct(Topology $topology, HttpClientInterface $httpClient, DocumentConventions $conventions)
             {
-                parent::__construct('db1', null, new DocumentConventions());
+                parent::__construct('db1', null, $conventions);
                 $this->fakeHttpClient = $httpClient;
-                $this->setNodeSelector(new NodeSelector($topology));
+                $this->setNodeSelector(new NodeSelector($topology, $this->timerClock()));
                 $this->topologyEtag = $topology->getEtag();
             }
 
