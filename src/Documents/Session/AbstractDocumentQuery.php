@@ -2156,7 +2156,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         }
         $this->assertIsDynamicQuery($field, "orderByDistance");
 
-        $this->_orderByDistanceFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor());
+        $this->_orderByDistanceFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor() ?? 0);
     }
 
     public function _orderByDistanceFromWkt(string $fieldName, string $shapeWkt, float $roundFactor = 0): void
@@ -2186,7 +2186,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             throw new IllegalArgumentException("Field cannot be null");
         }
         $this->assertIsDynamicQuery($field, "orderByDistanceDescending");
-        $this->_orderByDistanceDescendingFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor());
+        $this->_orderByDistanceDescendingFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor() ?? 0);
     }
 
     public function _orderByDistanceDescendingFromWkt(string $fieldName, string $shapeWkt, float $roundFactor = 0): void
