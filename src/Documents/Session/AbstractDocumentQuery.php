@@ -99,7 +99,6 @@ use RavenDB\Type\Stack;
 use RavenDB\Type\StringArray;
 use RavenDB\Type\StringSet;
 use RavenDB\Type\TypedList;
-use RavenDB\Utils\DefaultsUtils;
 use RavenDB\Utils\StringBuilder;
 use RavenDB\Utils\StringUtils;
 use function PHPUnit\Framework\isEmpty;
@@ -2308,7 +2307,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $firstKey = array_key_first($result);
 
         if ($firstKey === null) {
-            return DefaultsUtils::defaultValue($this->className);
+            return null;
         }
 
         return $result[$firstKey];
@@ -2336,7 +2335,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             throw new IllegalStateException("Expected single result, got: " . count($result));
         }
         if (empty($result)) {
-            return DefaultsUtils::defaultValue($this->className);
+            return null;
         }
         return $result[array_key_first($result)];
     }
