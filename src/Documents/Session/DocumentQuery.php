@@ -39,6 +39,7 @@ use RavenDB\Documents\Session\Loaders\QueryIncludeBuilder;
 use RavenDB\Documents\Session\Tokens\DeclareTokenArray;
 use RavenDB\Documents\Session\Tokens\FieldsToFetchToken;
 use RavenDB\Documents\Session\Tokens\LoadTokenList;
+use RavenDB\Documents\Session\Tokens\QueryToken;
 use RavenDB\Documents\Session\Tokens\QueryTokenList;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
@@ -134,8 +135,15 @@ class DocumentQuery extends AbstractDocumentQuery
         }
 
         $fields = $projections;
+        $fromAlias = null;
 
-        $queryData = new QueryData($fields, $projections);
+        if (!empty(array_filter($fields, fn($field) => QueryToken::isKeyword($field)))) {
+            $fromAlias = "__alias0";
+            $fields = array_map(fn($field) => $fromAlias . "." . (QueryToken::isKeyword($field) ? "'" . $field . "'" : $field), $fields);
+            $projections = $fields;
+        }
+
+        $queryData = new QueryData($fields, $projections, $fromAlias);
         $queryData->setProjectInto(true);
         $queryData->setProjectionBehavior($projectionBehavior);
 
@@ -699,7 +707,7 @@ class DocumentQuery extends AbstractDocumentQuery
         $query->timeSeriesIncludesTokens = $this->timeSeriesIncludesTokens;
         $query->revisionsIncludesTokens = $this->revisionsIncludesTokens;
         $query->compareExchangeValueIncludesTokens = $this->compareExchangeValueIncludesTokens;
-        $query->rootTypes = StringSet::fromArray([$this->className]);
+        $query->rootTypes = StringSet::fromArray($this->className !== null ? [$this->className] : []);
         $query->beforeQueryExecutedCallback = $this->beforeQueryExecutedCallback;
         $query->afterQueryExecutedCallback = $this->afterQueryExecutedCallback;
         $query->afterStreamExecutedCallback = $this->afterStreamExecutedCallback;
