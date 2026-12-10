@@ -2,6 +2,7 @@
 
 namespace RavenDB\Documents\Session;
 
+use RavenDB\Documents\Session\Querying\Sharding\QueryShardedContextBuilderInterface;
 use Closure;
 use InvalidArgumentException;
 use RavenDB\Constants\DocumentsIndexingFields;
@@ -320,6 +321,15 @@ class DocumentQuery extends AbstractDocumentQuery
     public function noCaching(): DocumentQueryInterface
     {
         $this->_noCaching();
+        return $this;
+    }
+
+    /**
+     * @param Closure(QueryShardedContextBuilderInterface): void $builder
+     */
+    public function shardContext(Closure $builder): DocumentQueryInterface
+    {
+        $this->_shardContext($builder);
         return $this;
     }
 
