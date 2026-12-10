@@ -137,18 +137,7 @@ class ConnectionStringTest extends RemoteTestBase
             $s3->setStorageClass(S3StorageClass::standardInfrequentAccess());
             $olap->setS3Settings($s3);
 
-            $queue = new QueueConnectionString();
-            $queue->setName("Sqs");
-            $queue->setBrokerType(QueueBrokerType::amazonSqs());
-            $credentials = new AmazonSqsCredentials();
-            $credentials->setAccessKey("access");
-            $credentials->setSecretKey("secret");
-            $credentials->setRegionName("us-east-1");
-            $sqs = new AmazonSqsConnectionSettings();
-            $sqs->setBasic($credentials);
-            $queue->setAmazonSqsConnectionSettings($sqs);
-
-            $this->putConnectionStrings($store, $elastic, $olap, $queue);
+            $this->putConnectionStrings($store, $elastic, $olap);
 
             /** @var GetConnectionStringsResult $result */
             $result = $store->maintenance()->send(new GetConnectionStringsOperation());
@@ -165,10 +154,28 @@ class ConnectionStringTest extends RemoteTestBase
             $this->assertEquals("bucket", $olapResult->getS3Settings()->getBucketName());
             $this->assertTrue($olapResult->getS3Settings()->getStorageClass()->isStandardInfrequentAccess());
 
-            /** @var QueueConnectionString $sqsResult */
-            $sqsResult = $result->getQueueConnectionStrings()["Sqs"];
-            $this->assertTrue($sqsResult->getBrokerType()->isAmazonSqs());
-            $this->assertEquals("us-east-1", $sqsResult->getAmazonSqsConnectionSettings()->getBasic()->getRegionName());
+            if (TestRunGuard::isServerVersionGreaterOrEqualThan70()) {
+                $queue = new QueueConnectionString();
+                $queue->setName("Sqs");
+                $queue->setBrokerType(QueueBrokerType::amazonSqs());
+                $credentials = new AmazonSqsCredentials();
+                $credentials->setAccessKey("access");
+                $credentials->setSecretKey("secret");
+                $credentials->setRegionName("us-east-1");
+                $sqs = new AmazonSqsConnectionSettings();
+                $sqs->setBasic($credentials);
+                $queue->setAmazonSqsConnectionSettings($sqs);
+
+                $this->putConnectionStrings($store, $queue);
+
+                /** @var GetConnectionStringsResult $result */
+                $result = $store->maintenance()->send(new GetConnectionStringsOperation());
+
+                /** @var QueueConnectionString $sqsResult */
+                $sqsResult = $result->getQueueConnectionStrings()["Sqs"];
+                $this->assertTrue($sqsResult->getBrokerType()->isAmazonSqs());
+                $this->assertEquals("us-east-1", $sqsResult->getAmazonSqsConnectionSettings()->getBasic()->getRegionName());
+            }
 
             if (version_compare(TestRunGuard::getServerVersionAsString(), "7.2", ">=")) {
                 $serviceBus = new QueueConnectionString();
