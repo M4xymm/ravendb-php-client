@@ -2421,7 +2421,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
 
                 $result = new TimeSeriesRangeResultList();
                 $result->append($timeSeriesRangeResult);
-                $cache[$timeseries] = $result;
+                $cache[$timeseries] = $result->getArrayCopy();
 
                 return;
             }
