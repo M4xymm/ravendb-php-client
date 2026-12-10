@@ -60,6 +60,7 @@ use RavenDB\Documents\Session\Tokens\IntersectMarkerToken;
 use RavenDB\Documents\Session\Tokens\LoadToken;
 use RavenDB\Documents\Session\Tokens\LoadTokenList;
 use RavenDB\Documents\Session\Tokens\MethodsType;
+use RavenDB\Documents\Queries\RavenDocumentQueryTime;
 use RavenDB\Documents\Session\Tokens\MoreLikeThisToken;
 use RavenDB\Documents\Session\Tokens\NegateToken;
 use RavenDB\Documents\Session\Tokens\OpenSubclauseToken;
@@ -712,6 +713,8 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             $type = get_class($mc);
             if ($type == CmpXchg::class) {
                 $token = WhereToken::create($op, $whereParams->getFieldName(), null, new WhereOptions(MethodsType::cmpXChg(), $args, $mc->accessPath, $whereParams->isExact()));
+            } else if ($mc instanceof RavenDocumentQueryTime) {
+                $token = WhereToken::create($op, $whereParams->getFieldName(), null, new WhereOptions($mc->getMethodType(), $args, $mc->accessPath, $whereParams->isExact()));
             } else {
                 throw new IllegalArgumentException("Unknown method " . $type);
             }
@@ -880,6 +883,12 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $whereParams->setValue($value);
         $whereParams->setFieldName($fieldName);
 
+        $whereParams->setExact($exact);
+
+        if ($this->ifValueIsMethod(WhereOperator::greaterThan(), $whereParams, $tokens)) {
+            return;
+        }
+
         $parameter = $this->addQueryParameter($value == null ? "*" : $this->transformValue($whereParams, true));
 
         $whereToken = WhereToken::create(WhereOperator::greaterThan(), $fieldName, $parameter, new WhereOptions($exact));
@@ -904,6 +913,12 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $whereParams->setValue($value);
         $whereParams->setFieldName($fieldName);
 
+        $whereParams->setExact($exact);
+
+        if ($this->ifValueIsMethod(WhereOperator::greaterThanOrEqual(), $whereParams, $tokens)) {
+            return;
+        }
+
         $parameter = $this->addQueryParameter($value == null ? "*" : $this->transformValue($whereParams, true));
         $whereToken = WhereToken::create(WhereOperator::greaterThanOrEqual(), $fieldName, $parameter, new WhereOptions($exact));
         $tokens->append($whereToken);
@@ -921,6 +936,12 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $whereParams->setValue($value);
         $whereParams->setFieldName($fieldName);
 
+        $whereParams->setExact($exact);
+
+        if ($this->ifValueIsMethod(WhereOperator::lessThan(), $whereParams, $tokens)) {
+            return;
+        }
+
         $parameter = $this->addQueryParameter($value == null ? "NULL" : $this->transformValue($whereParams, true));
         $whereToken = WhereToken::create(WhereOperator::lessThan(), $fieldName, $parameter, new WhereOptions($exact));
         $tokens->append($whereToken);
@@ -937,6 +958,12 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $whereParams = new WhereParams();
         $whereParams->setValue($value);
         $whereParams->setFieldName($fieldName);
+
+        $whereParams->setExact($exact);
+
+        if ($this->ifValueIsMethod(WhereOperator::lessThanOrEqual(), $whereParams, $tokens)) {
+            return;
+        }
 
         $parameter = $this->addQueryParameter($value == null ? "NULL" : $this->transformValue($whereParams, true));
         $whereToken = WhereToken::create(WhereOperator::lessThanOrEqual(), $fieldName, $parameter, new WhereOptions($exact));
