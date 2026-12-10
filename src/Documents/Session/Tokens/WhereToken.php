@@ -90,6 +90,17 @@ class WhereToken extends QueryToken
                 case MethodsType::CMP_X_CHG:
                     $writer->append("cmpxchg(");
                     break;
+                case MethodsType::NOW:
+                    $writer->append("now(");
+                    $parameters = $this->options->getMethod()->parameters;
+                    if ($parameters !== null && count($parameters) > 0) {
+                        $writer->append("$")->append($parameters[0]);
+                    }
+                    $writer->append(")");
+                    return true;
+                case MethodsType::TODAY:
+                    $writer->append("today()");
+                    return true;
                 default:
                     throw new IllegalArgumentException("Unsupported method: " . $this->options->getMethod()->methodType);
             }
