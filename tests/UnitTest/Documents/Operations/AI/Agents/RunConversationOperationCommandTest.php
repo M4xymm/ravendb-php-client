@@ -4,6 +4,7 @@ namespace tests\RavenDB\UnitTest\Documents\Operations\AI\Agents;
 
 use PHPUnit\Framework\TestCase;
 use RavenDB\Documents\AI\TextPart;
+use RavenDB\Documents\Commands\Batches\PutAttachmentCommandData;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\Operations\AI\Agents\RunConversationOperation;
 use RavenDB\Documents\Operations\AI\Agents\RunConversationOperationCommand;
@@ -54,6 +55,30 @@ class RunConversationOperationCommandTest extends TestCase
     {
         $this->expectException(IllegalStateException::class);
         $this->streamingCommand("Chats/")->readStreamedLines(['"Hel"']);
+    }
+
+    public function testAttachmentsAreSentAsMultipartAfterBodyAndCommands(): void
+    {
+        $operation = new RunConversationOperation(
+            "agent",
+            "Chats/1-A",
+            [new TextPart("describe")],
+            attachmentsCommands: [new PutAttachmentCommandData("__this__", "notes.txt", "attachment-content", "text/plain", null)]
+        );
+        $node = new ServerNode();
+        $node->setUrl("http://raven:8080");
+        $node->setDatabase("db");
+
+        $options = $operation->getCommand(new DocumentConventions())->createRequest($node)->getOptions();
+        $body = implode('', iterator_to_array($options['body'], false));
+
+        $this->assertStringContainsString('multipart/form-data', implode(' ', $options['headers']));
+        $main = strpos($body, 'name="main"');
+        $commands = strpos($body, 'name="commands"');
+        $attachment = strpos($body, "Command-Type: AttachmentStream");
+        $this->assertTrue($main < $commands && $commands < $attachment);
+        $this->assertStringContainsString('"Commands":[{', $body);
+        $this->assertStringContainsString("attachment-content", substr($body, $attachment));
     }
 
     private function streamingCommand(string $conversationId): RunConversationOperationCommand

@@ -164,7 +164,8 @@ class RunConversationOperationCommand extends RavenCommand implements RaftComman
         $nameCounter = 1;
         foreach ($this->attachmentsCommands as $command) {
             if ($command instanceof PutAttachmentCommandData) {
-                $part = new DataPart($command->getStream(), null, $command->getContentType());
+                $stream = $command->getStream();
+                $part = $stream instanceof DataPart ? $stream : new DataPart($stream, null, $command->getContentType());
                 $part->getHeaders()->addTextHeader('Command-Type', 'AttachmentStream');
                 $fields["attachment" . $nameCounter++] = $part;
             }
