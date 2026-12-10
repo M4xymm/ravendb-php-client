@@ -115,14 +115,16 @@ class DocumentQuery extends AbstractDocumentQuery
             throw new IllegalStateException("Projection is already done. You should not project your result twice.");
         }
 
-        $ref = new ReflectionClass(new $projectionClass());
-        $allProperties = $ref->getProperties(ReflectionProperty::IS_PUBLIC | ReflectionProperty::IS_PRIVATE | ReflectionProperty::IS_PROTECTED);
+        $allProperties = [];
+        for ($ref = new ReflectionClass($projectionClass); $ref !== false; $ref = $ref->getParentClass()) {
+            $allProperties = array_merge($ref->getProperties(ReflectionProperty::IS_PUBLIC | ReflectionProperty::IS_PRIVATE | ReflectionProperty::IS_PROTECTED), $allProperties);
+        }
 
         // !!! extract only getter and setter properties that use default conventions getProperty - setProperty
         $projections = array_filter(
-            array_map(function ($item) {
+            array_unique(array_map(function ($item) {
                 return $item->name;
-            }, $allProperties),
+            }, $allProperties)),
             function ($item) use ($projectionClass) {
                 return method_exists($projectionClass, 'set' . ucfirst($item));
             });
