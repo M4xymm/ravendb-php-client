@@ -1279,6 +1279,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $this->buildOrderBy($queryText);
 
         $this->buildLoad($queryText);
+        $this->buildFilter($queryText);
         $this->buildSelect($queryText);
         $this->buildInclude($queryText);
 
@@ -1590,7 +1591,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
 
     private function buildFilter(StringBuilder $writer): void
     {
-        if ($this->filterTokes->isEmpty()) {
+        if ($this->filterTokens->isEmpty()) {
             return;
         }
 
