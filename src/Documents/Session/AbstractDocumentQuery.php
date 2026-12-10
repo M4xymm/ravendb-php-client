@@ -93,7 +93,6 @@ use RavenDB\Type\Stack;
 use RavenDB\Type\StringArray;
 use RavenDB\Type\StringSet;
 use RavenDB\Type\TypedList;
-use RavenDB\Utils\DefaultsUtils;
 use RavenDB\Utils\StringBuilder;
 use RavenDB\Utils\StringUtils;
 use function PHPUnit\Framework\isEmpty;
@@ -880,7 +879,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $whereParams->setValue($value);
         $whereParams->setFieldName($fieldName);
 
-        $parameter = $this->addQueryParameter($value == null ? "*" : $this->transformValue($whereParams, true));
+        $parameter = $this->addQueryParameter($value === null ? "*" : $this->transformValue($whereParams, true));
 
         $whereToken = WhereToken::create(WhereOperator::greaterThan(), $fieldName, $parameter, new WhereOptions($exact));
         $tokens->append($whereToken);
@@ -904,7 +903,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $whereParams->setValue($value);
         $whereParams->setFieldName($fieldName);
 
-        $parameter = $this->addQueryParameter($value == null ? "*" : $this->transformValue($whereParams, true));
+        $parameter = $this->addQueryParameter($value === null ? "*" : $this->transformValue($whereParams, true));
         $whereToken = WhereToken::create(WhereOperator::greaterThanOrEqual(), $fieldName, $parameter, new WhereOptions($exact));
         $tokens->append($whereToken);
     }
@@ -921,7 +920,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $whereParams->setValue($value);
         $whereParams->setFieldName($fieldName);
 
-        $parameter = $this->addQueryParameter($value == null ? "NULL" : $this->transformValue($whereParams, true));
+        $parameter = $this->addQueryParameter($value === null ? "NULL" : $this->transformValue($whereParams, true));
         $whereToken = WhereToken::create(WhereOperator::lessThan(), $fieldName, $parameter, new WhereOptions($exact));
         $tokens->append($whereToken);
     }
@@ -938,7 +937,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $whereParams->setValue($value);
         $whereParams->setFieldName($fieldName);
 
-        $parameter = $this->addQueryParameter($value == null ? "NULL" : $this->transformValue($whereParams, true));
+        $parameter = $this->addQueryParameter($value === null ? "NULL" : $this->transformValue($whereParams, true));
         $whereToken = WhereToken::create(WhereOperator::lessThanOrEqual(), $fieldName, $parameter, new WhereOptions($exact));
         $tokens->append($whereToken);
     }
@@ -1218,6 +1217,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $indexQuery->setQueryParameters($this->queryParameters);
         $indexQuery->setDisableCaching($this->disableCaching);
         $indexQuery->setProjectionBehavior($this->projectionBehavior);
+        $indexQuery->setTag($this->queryTag);
 
         if ($this->pageSize != null) {
             $indexQuery->setPageSize($this->pageSize);
@@ -1844,13 +1844,13 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         return $this->filterTokens;
     }
 
-    protected function updateFieldsToFetchToken(FieldsToFetchToken $fieldsToFetch): void
+    protected function updateFieldsToFetchToken(FieldsToFetchToken $fieldsToFetch, bool $hadInclude = false): void
     {
         $this->fieldsToFetchToken = $fieldsToFetch;
 
         if ($this->selectTokens->isEmpty()) {
             $this->selectTokens->append($fieldsToFetch);
-        } else {
+        } else if (!$hadInclude) {
             $fetchToken = null;
             $idx = null;
             foreach ($this->selectTokens as $index => $token) {
@@ -2044,6 +2044,13 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $this->disableCaching = true;
     }
 
+    protected ?string $queryTag = null;
+
+    public function _withTag(?string $tag): void
+    {
+        $this->queryTag = $tag;
+    }
+
     protected ?QueryTimings $queryTimings = null;
 
     public function _includeTimings(QueryTimings &$timingsReference): void
@@ -2156,7 +2163,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         }
         $this->assertIsDynamicQuery($field, "orderByDistance");
 
-        $this->_orderByDistanceFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor());
+        $this->_orderByDistanceFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor() ?? 0);
     }
 
     public function _orderByDistanceFromWkt(string $fieldName, string $shapeWkt, float $roundFactor = 0): void
@@ -2186,7 +2193,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             throw new IllegalArgumentException("Field cannot be null");
         }
         $this->assertIsDynamicQuery($field, "orderByDistanceDescending");
-        $this->_orderByDistanceDescendingFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor());
+        $this->_orderByDistanceDescendingFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor() ?? 0);
     }
 
     public function _orderByDistanceDescendingFromWkt(string $fieldName, string $shapeWkt, float $roundFactor = 0): void
@@ -2279,7 +2286,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $firstKey = array_key_first($result);
 
         if ($firstKey === null) {
-            return DefaultsUtils::defaultValue($this->className);
+            return null;
         }
 
         return $result[$firstKey];
@@ -2307,7 +2314,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             throw new IllegalStateException("Expected single result, got: " . count($result));
         }
         if (empty($result)) {
-            return DefaultsUtils::defaultValue($this->className);
+            return null;
         }
         return $result[array_key_first($result)];
     }
