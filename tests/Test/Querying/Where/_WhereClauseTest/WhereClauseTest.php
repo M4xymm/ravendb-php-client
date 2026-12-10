@@ -40,7 +40,7 @@ class WhereClauseTest extends RemoteTestBase
         $this->assertQuery(
             fn($s) => self::users($s)->whereEquals("isActive", false),
             "from 'IndexedUsers' where isActive = \$p0",
-            ["p0" => "false"]
+            ["p0" => false]
         );
     }
 
@@ -185,7 +185,7 @@ class WhereClauseTest extends RemoteTestBase
                 ->whereEquals("tags.length", 0)
                 ->closeSubclause(),
             "from 'IndexedUsers' where true and not (isPublished = \$p0 and tags.length = \$p1)",
-            ["p0" => "true", "p1" => 0]
+            ["p0" => true, "p1" => 0]
         );
     }
 
