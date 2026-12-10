@@ -864,8 +864,8 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $endParams->setValue($end);
         $endParams->setFieldName($fieldName);
 
-        $fromParameterName = $this->addQueryParameter($start == null ? "*" : $this->transformValue($startParams, true));
-        $toParameterName = $this->addQueryParameter($end == null ? "NULL" : $this->transformValue($endParams, true));
+        $fromParameterName = $this->addQueryParameter($start === null ? "*" : $this->transformValue($startParams, true));
+        $toParameterName = $this->addQueryParameter($end === null ? "NULL" : $this->transformValue($endParams, true));
 
         $whereToken = WhereToken::create(WhereOperator::between(), $fieldName, null, new WhereOptions($exact, $fromParameterName, $toParameterName));
         $tokens->append($whereToken);
@@ -894,7 +894,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             return;
         }
 
-        $parameter = $this->addQueryParameter($value == null ? "*" : $this->transformValue($whereParams, true));
+        $parameter = $this->addQueryParameter($value === null ? "*" : $this->transformValue($whereParams, true));
 
         $whereToken = WhereToken::create(WhereOperator::greaterThan(), $fieldName, $parameter, new WhereOptions($exact));
         $tokens->append($whereToken);
@@ -924,7 +924,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             return;
         }
 
-        $parameter = $this->addQueryParameter($value == null ? "*" : $this->transformValue($whereParams, true));
+        $parameter = $this->addQueryParameter($value === null ? "*" : $this->transformValue($whereParams, true));
         $whereToken = WhereToken::create(WhereOperator::greaterThanOrEqual(), $fieldName, $parameter, new WhereOptions($exact));
         $tokens->append($whereToken);
     }
@@ -947,7 +947,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             return;
         }
 
-        $parameter = $this->addQueryParameter($value == null ? "NULL" : $this->transformValue($whereParams, true));
+        $parameter = $this->addQueryParameter($value === null ? "NULL" : $this->transformValue($whereParams, true));
         $whereToken = WhereToken::create(WhereOperator::lessThan(), $fieldName, $parameter, new WhereOptions($exact));
         $tokens->append($whereToken);
     }
@@ -970,7 +970,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             return;
         }
 
-        $parameter = $this->addQueryParameter($value == null ? "NULL" : $this->transformValue($whereParams, true));
+        $parameter = $this->addQueryParameter($value === null ? "NULL" : $this->transformValue($whereParams, true));
         $whereToken = WhereToken::create(WhereOperator::lessThanOrEqual(), $fieldName, $parameter, new WhereOptions($exact));
         $tokens->append($whereToken);
     }
