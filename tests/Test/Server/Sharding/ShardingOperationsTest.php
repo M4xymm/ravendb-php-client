@@ -13,6 +13,7 @@ use RavenDB\Documents\Session\SessionOptions;
 use RavenDB\Documents\Session\ShardedBatchBehavior;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Exceptions\RavenException;
+use RavenDB\Exceptions\Sharding\ShardedBatchBehaviorViolationException;
 use RavenDB\Extensions\JsonExtensions;
 use RavenDB\Http\ServerNode;
 use RavenDB\ServerWide\DatabaseRecord;
@@ -188,8 +189,8 @@ class ShardingOperationsTest extends RemoteTestBase
                 $this->storeUsers($session, "users/1", "users/2");
                 $session->saveChanges();
                 $this->fail("Expected a sharded batch behavior violation");
-            } catch (RavenException $e) {
-                $this->assertStringContainsString("TransactionalSingleBucketOnly", $e->getMessage());
+            } catch (ShardedBatchBehaviorViolationException $e) {
+                $this->assertStringContainsString("single bucket", $e->getMessage());
             } finally {
                 $session->close();
             }
