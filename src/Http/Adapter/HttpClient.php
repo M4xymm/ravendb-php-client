@@ -44,10 +44,6 @@ class HttpClient implements HttpClientInterface
      * @throws Exception
      * @throws TransportExceptionInterface
      */
-    /**
-     * @throws Exception
-     * @throws TransportExceptionInterface
-     */
     public function execute(HttpRequestInterface $request): HttpResponseInterface
     {
         return HttpResponseTransformer::fromHttpClientResponse($this->send($request));
