@@ -47,7 +47,9 @@ class SubscriptionWorkerTest extends RemoteTestBase
     private function countRedeliveredDocuments(DocumentStore $store, string $subscriptionName): int
     {
         $count = 0;
-        $worker = $store->subscriptions()->getSubscriptionWorker(self::workerOptions($subscriptionName));
+        $options = self::workerOptions($subscriptionName);
+        $options->setStrategy(SubscriptionOpeningStrategy::waitForFree());
+        $worker = $store->subscriptions()->getSubscriptionWorker($options);
         $this->runUntilNoDocsLeft($worker, function (SubscriptionBatch $batch) use (&$count) {
             $count += $batch->getNumberOfItemsInBatch();
         });
@@ -121,7 +123,9 @@ class SubscriptionWorkerTest extends RemoteTestBase
                 $session->close();
             }
 
-            $worker = $store->subscriptions()->getSubscriptionWorker(self::workerOptions($id));
+            $options = self::workerOptions($id);
+            $options->setStrategy(SubscriptionOpeningStrategy::waitForFree());
+            $worker = $store->subscriptions()->getSubscriptionWorker($options);
             $names = [];
             $this->runUntilNoDocsLeft($worker, function (SubscriptionBatch $batch) use (&$names) {
                 foreach ($batch->getItems() as $item) {
