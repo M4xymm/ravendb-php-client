@@ -32,7 +32,7 @@ trait DocumentSessionStreamTrait
         /** @var AbstractDocumentQuery $query */
         $stats = new StreamQueryStatistics();
         $streamOperation = new StreamOperation($this, $stats);
-        $command = $streamOperation->createRequest($query->getIndexQuery());
+        $command = $streamOperation->createRequest($query->initializeQueryOperation()->getIndexQuery());
 
         $this->requestExecutor->execute($command, $this->sessionInfo);
         $streamOperation->ensureIsAcceptable($query->getIndexName(), $command->getResult());
@@ -77,7 +77,7 @@ trait DocumentSessionStreamTrait
 
         /** @var AbstractDocumentQuery $query */
         $streamOperation = new StreamOperation($this);
-        $command = $streamOperation->createRequest($query->getIndexQuery(), false);
+        $command = $streamOperation->createRequest($query->initializeQueryOperation()->getIndexQuery(), false);
 
         $this->requestExecutor->execute($command, $this->sessionInfo);
         $streamOperation->ensureIsAcceptable($query->getIndexName(), $command->getResult());

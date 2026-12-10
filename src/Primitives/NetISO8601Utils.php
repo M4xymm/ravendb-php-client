@@ -20,7 +20,6 @@ class NetISO8601Utils
 //    private static final TimeZone TIMEZONE_GMT = TimeZone.getTimeZone(GMT_ID);
 
     const ISO_FORMAT = "Y-m-d\TH:i:s.v0000\Z";
-    const ISO_FORMAT_WITHOUT_ZONE = "Y-m-d\TH:i:s.v0000";
 
     /**
      * Format date into yyyy-MM-ddThh:mm:ss[.sss][Z|[+-]hh:mm]
@@ -194,7 +193,14 @@ class NetISO8601Utils
 
     public static function fromString(string $datetime): DateTime
     {
-        return DateTime::createFromFormat(self::ISO_FORMAT, $datetime)
-            ?: DateTime::createFromFormat(self::ISO_FORMAT_WITHOUT_ZONE, $datetime, new DateTimeZone('UTC'));
+        $result = DateTime::createFromFormat(self::ISO_FORMAT, $datetime);
+        if ($result !== false) {
+            return $result;
+        }
+
+        // .NET writes 7 fractional digits, PHP parses at most 6
+        $microseconds = preg_replace('/(\.\d{6})\d+/', '$1', $datetime);
+        return DateTime::createFromFormat('Y-m-d\TH:i:s.uP', $microseconds)
+            ?: DateTime::createFromFormat('Y-m-d\TH:i:s.u', $microseconds, new DateTimeZone('UTC'));
     }
 }
