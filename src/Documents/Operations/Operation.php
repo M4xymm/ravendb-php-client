@@ -4,6 +4,7 @@ namespace RavenDB\Documents\Operations;
 
 use Closure;
 use RavenDB\Documents\Conventions\DocumentConventions;
+use RavenDB\Documents\Operations\Backups\BackupResult;
 use RavenDB\Documents\Smuggler\SmugglerResult;
 use RavenDB\Exceptions\ExceptionDispatcher;
 use RavenDB\Exceptions\ExceptionSchema;
@@ -124,6 +125,7 @@ class Operation
     private const RESULT_TYPES = [
         'Raven.Client.Documents.Operations.BulkOperationResult, Raven.Client' => BulkOperationResult::class,
         'Raven.Client.Documents.Smuggler.SmugglerResult, Raven.Client' => SmugglerResult::class,
+        'Raven.Client.Documents.Operations.Backups.BackupResult, Raven.Client' => BackupResult::class,
     ];
 
     protected function extractResult($data): ?object
