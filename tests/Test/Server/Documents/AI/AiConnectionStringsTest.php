@@ -64,6 +64,8 @@ class AiConnectionStringsTest extends RemoteTestBase
 
     public function testPutAiConnectionStringWithoutProviderSettingsShouldThrow(): void
     {
+        $this->skipBeforeRavenDb72();
+
         $store = $this->getDocumentStore();
         try {
             $connectionString = new AiConnectionString();
@@ -90,6 +92,8 @@ class AiConnectionStringsTest extends RemoteTestBase
 
     public function testPutConnectionStringRejectsNonPositiveEmbeddingsMaxConcurrentBatches(): void
     {
+        $this->skipBeforeRavenDb72();
+
         $store = $this->getDocumentStore();
         try {
             foreach ([0, -1] as $embeddingsMaxConcurrentBatches) {
@@ -115,9 +119,7 @@ class AiConnectionStringsTest extends RemoteTestBase
 
     public function testAiConnectionStringRejectsMissingIdentifierWhenNameHasNoAsciiLettersOrDigits(): void
     {
-        if (version_compare(TestRunGuard::getServerVersionAsString(), "7.2", "<")) {
-            $this->markTestSkipped("Identifier generation on put requires RavenDB 7.2");
-        }
+        $this->skipBeforeRavenDb72();
 
         $store = $this->getDocumentStore();
         try {
@@ -167,6 +169,13 @@ class AiConnectionStringsTest extends RemoteTestBase
             "Identifier contains consecutive hyphens;",
             "Identifier ends with a hyphen;",
         ], $errors);
+    }
+
+    private function skipBeforeRavenDb72(): void
+    {
+        if (version_compare(TestRunGuard::getServerVersionAsString(), "7.2", "<")) {
+            $this->markTestSkipped("Server-side AI connection string validation requires RavenDB 7.2");
+        }
     }
 
     /** @return AiConnectionString[] */
