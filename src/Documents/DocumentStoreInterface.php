@@ -13,6 +13,7 @@ use RavenDB\Documents\Session\AfterConversionToEntityEventArgs;
 use RavenDB\Documents\Session\BeforeConversionToEntityEventArgs;
 use RavenDB\Documents\Session\DocumentSessionInterface;
 use RavenDB\Documents\Session\SessionOptions;
+use RavenDB\Documents\Smuggler\DatabaseSmuggler;
 use RavenDB\Documents\TimeSeries\TimeSeriesOperations;
 use RavenDB\Primitives\CleanCloseable;
 use RavenDB\Type\Duration;
@@ -152,7 +153,7 @@ interface DocumentStoreInterface
 
     public function operations(): OperationExecutor;
 
-//    DatabaseSmuggler smuggler();
+    public function smuggler(): DatabaseSmuggler;
 
     public function setRequestTimeout(?Duration $timeout, ?string $database = null): CleanCloseable;
 
