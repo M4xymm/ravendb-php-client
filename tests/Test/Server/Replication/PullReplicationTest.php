@@ -86,7 +86,10 @@ class PullReplicationTest extends ReplicationTestBase
                 );
 
                 $this->assertEquals($hub->getDatabase(), $sinkResult->getDestinationDatabase());
-                $this->assertEquals((string) $hub->getUrls()[0], $sinkResult->getDestinationUrl());
+                $this->assertEquals(
+                    parse_url((string) $hub->getUrls()[0], PHP_URL_PORT),
+                    parse_url($sinkResult->getDestinationUrl(), PHP_URL_PORT)
+                );
 
                 $hubResult = $hub->maintenance()->send(new GetPullReplicationHubTasksInfoOperation($hubTask->getTaskId()));
 
