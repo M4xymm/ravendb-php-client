@@ -359,37 +359,6 @@ class IndexOperationsTest extends RemoteTestBase
         }
     }
 
-    public function testVectorFieldOptionsRoundTrip(): void
-    {
-        if (!TestRunGuard::isServerVersionAtLeast(7, 0)) {
-            $this->markTestSkipped("Vector indexes require RavenDB 7.0 or later.");
-        }
-
-        $store = $this->getDocumentStore();
-        try {
-            $index = new UsersVectorIndex();
-            $definition = $index->createIndexDefinition();
-            $store->maintenance()->send(new PutIndexesOperation($definition));
-
-            /** @var IndexDefinition $fromServer */
-            $fromServer = $store->maintenance()->send(new GetIndexOperation($index->getIndexName()));
-
-            $vector = $fromServer->getFields()["embedding"]->getVector();
-            $this->assertTrue($vector->getSourceEmbeddingType()->isSingle());
-            $this->assertTrue($vector->getDestinationEmbeddingType()->isInt8());
-            $this->assertEquals(2, $vector->getDimensions());
-            $this->assertEquals(8, $vector->getNumberOfEdges());
-            $this->assertEquals(16, $vector->getNumberOfCandidatesForIndexing());
-
-            $this->assertEquals(0, $definition->compare($fromServer) & IndexDefinitionCompareDifferences::REINDEX_REQUIRED_MASK);
-
-            $vector->setDimensions(3);
-            $this->assertEquals(IndexDefinitionCompareDifferences::FIELDS, $definition->compare($fromServer) & IndexDefinitionCompareDifferences::REINDEX_REQUIRED_MASK);
-        } finally {
-            $store->close();
-        }
-    }
-
     public function testCanListErrors(): void
     {
         $store = $this->getDocumentStore();
@@ -505,6 +474,37 @@ class IndexOperationsTest extends RemoteTestBase
 
             $this->assertEquals(IndexDefinitionCompareDifferences::NONE, $autoIndex->compare($getAutoIndex()));
             $this->assertEquals(IndexDefinitionCompareDifferences::ALL, $autoIndex->compare(null));
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testVectorFieldOptionsRoundTrip(): void
+    {
+        if (!TestRunGuard::isServerVersionAtLeast(7, 0)) {
+            $this->markTestSkipped("Vector indexes require RavenDB 7.0 or later.");
+        }
+
+        $store = $this->getDocumentStore();
+        try {
+            $index = new UsersVectorIndex();
+            $definition = $index->createIndexDefinition();
+            $store->maintenance()->send(new PutIndexesOperation($definition));
+
+            /** @var IndexDefinition $fromServer */
+            $fromServer = $store->maintenance()->send(new GetIndexOperation($index->getIndexName()));
+
+            $vector = $fromServer->getFields()["embedding"]->getVector();
+            $this->assertTrue($vector->getSourceEmbeddingType()->isSingle());
+            $this->assertTrue($vector->getDestinationEmbeddingType()->isInt8());
+            $this->assertEquals(2, $vector->getDimensions());
+            $this->assertEquals(8, $vector->getNumberOfEdges());
+            $this->assertEquals(16, $vector->getNumberOfCandidatesForIndexing());
+
+            $this->assertEquals(0, $definition->compare($fromServer) & IndexDefinitionCompareDifferences::REINDEX_REQUIRED_MASK);
+
+            $vector->setDimensions(3);
+            $this->assertEquals(IndexDefinitionCompareDifferences::FIELDS, $definition->compare($fromServer) & IndexDefinitionCompareDifferences::REINDEX_REQUIRED_MASK);
         } finally {
             $store->close();
         }
