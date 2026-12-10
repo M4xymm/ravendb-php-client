@@ -66,7 +66,7 @@ class ConcurrencyException extends ConflictException
         $this->id = $id;
     }
 
-    public function getExpectedChangeVector(): string
+    public function getExpectedChangeVector(): ?string
     {
         return $this->expectedChangeVector;
     }
@@ -76,7 +76,7 @@ class ConcurrencyException extends ConflictException
         $this->expectedChangeVector = $expectedChangeVector;
     }
 
-    public function getActualChangeVector(): string
+    public function getActualChangeVector(): ?string
     {
         return $this->actualChangeVector;
     }

@@ -98,6 +98,23 @@ class AiAgentOperationsTest extends AiAgentTestBase
         }
     }
 
+    public function testConversationWithDisabledAgentReportsServerError(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            self::putChatConnectionString($store);
+            $result = $store->ai()->createAgent(self::disabledAgent(), self::outputSample());
+
+            $conversation = $store->ai()->conversation($result->getIdentifier(), "Chats/");
+            $conversation->setUserPrompt("hello");
+
+            $this->expectExceptionMessage("is currently disabled");
+            $conversation->run();
+        } finally {
+            $store->close();
+        }
+    }
+
     public function testCreateAgentRequiresSampleObjectOrSchema(): void
     {
         $store = $this->getDocumentStore();
