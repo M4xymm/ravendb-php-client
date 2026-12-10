@@ -9,6 +9,7 @@ use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\DocumentStoreInterface;
 use RavenDB\Documents\Identity\GenerateEntityIdOnTheClient;
 use RavenDB\Documents\Operations\GetOperationStateCommand;
+use RavenDB\Documents\Operations\OperationStatus;
 use RavenDB\Documents\Session\EntityToJson;
 use RavenDB\Documents\Session\MetadataDictionaryInterface;
 use RavenDB\Documents\TimeSeries\TimeSeriesOperations;
@@ -293,11 +294,11 @@ class BulkInsertOperation
             return null;
         }
 
-        if (($state['Status'] ?? null) !== 'Faulted') {
+        if ($state?->getStatus() !== OperationStatus::Faulted) {
             return null;
         }
 
-        return new BulkInsertAbortedException($state['Result']['Error'] ?? 'Bulk insert operation faulted');
+        return new BulkInsertAbortedException($state->getRawResult()['Error'] ?? 'Bulk insert operation faulted');
     }
 
     private function getId(object $entity): string
