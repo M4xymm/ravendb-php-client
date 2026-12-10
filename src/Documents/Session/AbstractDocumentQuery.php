@@ -1274,6 +1274,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $this->buildOrderBy($queryText);
 
         $this->buildLoad($queryText);
+        $this->buildFilter($queryText);
         $this->buildSelect($queryText);
         $this->buildInclude($queryText);
 
@@ -1441,7 +1442,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
 
         $array = $this->transformCollection($fieldName, $this->unpackCollection($values));
 
-        if (empty($array)) {
+        if (count($array) === 0) {
             $tokens->append(TrueToken::instance());
             return;
         }
@@ -1585,7 +1586,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
 
     private function buildFilter(StringBuilder $writer): void
     {
-        if ($this->filterTokes->isEmpty()) {
+        if ($this->filterTokens->isEmpty()) {
             return;
         }
 
@@ -1631,6 +1632,11 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         }
 
         $lastToken = $tokens->last();
+        if ($lastToken instanceof TrueToken) {
+            $tokens->append($this->defaultOperator->isAnd() ? QueryOperatorToken::and() : QueryOperatorToken::or());
+            return;
+        }
+
         if (!($lastToken instanceof WhereToken) && !($lastToken instanceof CloseSubclauseToken)) {
             return;
         }
@@ -1778,10 +1784,6 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
 //        if (Duration.class.equals(clazz)) {
 //            return ((Duration) whereParams.getValue()).toNanos() / 100;
 //        }
-
-        if (is_bool($whereParams->getValue())) {
-            return $whereParams->getValue() ? 'true' : 'false';
-        }
 
 //        if (clazz.isEnum()) {
 //            return whereParams.getValue();
@@ -2323,7 +2325,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
     {
         $this->_take(0);
         $queryResult = $this->getQueryResult();
-        return $queryResult->getLongTotalResults();
+        return $queryResult->getTotalResults();
     }
 
 //    public boolean any() {
