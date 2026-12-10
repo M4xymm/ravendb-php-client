@@ -61,6 +61,15 @@ class AiOperations
         return $this->executor->send(new GetAiAgentsOperation());
     }
 
+    public function conversation(
+        string $agentId,
+        string $conversationId,
+        ?AiConversationCreationOptions $creationOptions = null,
+        ?string $changeVector = null
+    ): AiConversationOperationsInterface {
+        return new AiConversation($this->executor, $this->store->getConventions(), $agentId, $conversationId, $creationOptions, $changeVector);
+    }
+
     public function getConversationMessages(string|GetConversationMessagesOptions $conversationIdOrParameters): ?AiConversationMessagesResult
     {
         return $this->executor->send(new GetConversationMessagesOperation($conversationIdOrParameters));
