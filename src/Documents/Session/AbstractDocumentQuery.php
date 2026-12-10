@@ -1047,13 +1047,17 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             $close = $last;
 
             $parameter = $this->addQueryParameter($boost);
-            foreach (array_reverse($tokens->getArrayCopy()) as $token) {
-                $last = $token; // find the previous option
+            $innerSubclausesToSkip = 0;
+            foreach (array_slice(array_reverse($tokens->getArrayCopy()), 1) as $token) {
+                if ($token instanceof CloseSubclauseToken) {
+                    $innerSubclausesToSkip++;
+                } else if ($token instanceof OpenSubclauseToken) {
+                    if ($innerSubclausesToSkip > 0) {
+                        $innerSubclausesToSkip--;
+                        continue;
+                    }
 
-                if ($last instanceof OpenSubclauseToken) {
-                    $open = $last;
-
-                    $open->setBoostParameterName($parameter);
+                    $token->setBoostParameterName($parameter);
                     $close->setBoostParameterName($parameter);
                     return;
                 }
@@ -1108,20 +1112,20 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
 
         $tokens = $this->getCurrentWhereTokens();
         if ($tokens->isEmpty()) {
-            throw new IllegalStateException("Proximity can only be used right after search clause");
+            throw new IllegalStateException("Proximity can only be used right after Search clause");
         }
 
         $whereToken = $tokens->last();
         if (!($whereToken instanceof WhereToken)) {
-            throw new IllegalStateException('Proximity can only be used right after search clause');
+            throw new IllegalStateException('Proximity can only be used right after Search clause');
         }
 
         if (!$whereToken->getWhereOperator()->isSearch()) {
-            throw new IllegalStateException('Proximity can only be used right after search clause');
+            throw new IllegalStateException('Proximity can only be used right after Search clause');
         }
 
-        if ($proximity < 1) {
-            throw new IllegalArgumentException('Proximity distance must be a positive number');
+        if ($proximity < 0) {
+            throw new IllegalArgumentException('Proximity distance must be a number greater than or equal to 0');
         }
 
         $whereToken->getOptions()->setProximity($proximity);
@@ -1218,6 +1222,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $indexQuery->setQueryParameters($this->queryParameters);
         $indexQuery->setDisableCaching($this->disableCaching);
         $indexQuery->setProjectionBehavior($this->projectionBehavior);
+        $indexQuery->setTag($this->queryTag);
 
         if ($this->pageSize != null) {
             $indexQuery->setPageSize($this->pageSize);
@@ -1844,13 +1849,13 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         return $this->filterTokens;
     }
 
-    protected function updateFieldsToFetchToken(FieldsToFetchToken $fieldsToFetch): void
+    protected function updateFieldsToFetchToken(FieldsToFetchToken $fieldsToFetch, bool $hadInclude = false): void
     {
         $this->fieldsToFetchToken = $fieldsToFetch;
 
         if ($this->selectTokens->isEmpty()) {
             $this->selectTokens->append($fieldsToFetch);
-        } else {
+        } else if (!$hadInclude) {
             $fetchToken = null;
             $idx = null;
             foreach ($this->selectTokens as $index => $token) {
@@ -2044,6 +2049,13 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $this->disableCaching = true;
     }
 
+    protected ?string $queryTag = null;
+
+    public function _withTag(?string $tag): void
+    {
+        $this->queryTag = $tag;
+    }
+
     protected ?QueryTimings $queryTimings = null;
 
     public function _includeTimings(QueryTimings &$timingsReference): void
@@ -2156,7 +2168,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         }
         $this->assertIsDynamicQuery($field, "orderByDistance");
 
-        $this->_orderByDistanceFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor());
+        $this->_orderByDistanceFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor() ?? 0);
     }
 
     public function _orderByDistanceFromWkt(string $fieldName, string $shapeWkt, float $roundFactor = 0): void
@@ -2186,7 +2198,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             throw new IllegalArgumentException("Field cannot be null");
         }
         $this->assertIsDynamicQuery($field, "orderByDistanceDescending");
-        $this->_orderByDistanceDescendingFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor());
+        $this->_orderByDistanceDescendingFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor() ?? 0);
     }
 
     public function _orderByDistanceDescendingFromWkt(string $fieldName, string $shapeWkt, float $roundFactor = 0): void
@@ -2323,7 +2335,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
     {
         $this->_take(0);
         $queryResult = $this->getQueryResult();
-        return $queryResult->getLongTotalResults();
+        return $queryResult->getTotalResults();
     }
 
 //    public boolean any() {

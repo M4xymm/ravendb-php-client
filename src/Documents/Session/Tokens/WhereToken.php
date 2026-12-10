@@ -75,7 +75,7 @@ class WhereToken extends QueryToken
         }
 
         $whereToken = new WhereToken();
-        $whereToken->setFieldName($alias . "." . $$this->fieldName);
+        $whereToken->setFieldName($alias . "." . $this->fieldName);
         $whereToken->setParameterName($this->parameterName);
         $whereToken->setWhereOperator($this->whereOperator);
         $whereToken->setOptions($this->options);
@@ -127,7 +127,7 @@ class WhereToken extends QueryToken
             $writer->append("fuzzy(");
         }
 
-        if ($this->options->getProximity() != null) {
+        if ($this->options->getProximity() !== null) {
             $writer->append("proximity(");
         }
 
@@ -174,7 +174,7 @@ class WhereToken extends QueryToken
             $writer->append(")");
         }
 
-        if ($this->options->getProximity() != null) {
+        if ($this->options->getProximity() !== null) {
             $writer
                     ->append(", ")
                     ->append($this->options->getProximity())
