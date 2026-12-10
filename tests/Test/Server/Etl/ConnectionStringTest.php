@@ -148,16 +148,7 @@ class ConnectionStringTest extends RemoteTestBase
             $sqs->setBasic($credentials);
             $queue->setAmazonSqsConnectionSettings($sqs);
 
-            $serviceBus = new QueueConnectionString();
-            $serviceBus->setName("ServiceBus");
-            $serviceBus->setBrokerType(QueueBrokerType::azureServiceBus());
-            $passwordless = new AzureServiceBusPasswordless();
-            $passwordless->setNamespace("ns.servicebus.windows.net");
-            $serviceBusSettings = new AzureServiceBusConnectionSettings();
-            $serviceBusSettings->setPasswordless($passwordless);
-            $serviceBus->setAzureServiceBusConnectionSettings($serviceBusSettings);
-
-            $this->putConnectionStrings($store, $elastic, $olap, $queue, $serviceBus);
+            $this->putConnectionStrings($store, $elastic, $olap, $queue);
 
             /** @var GetConnectionStringsResult $result */
             $result = $store->maintenance()->send(new GetConnectionStringsOperation());
@@ -179,10 +170,26 @@ class ConnectionStringTest extends RemoteTestBase
             $this->assertTrue($sqsResult->getBrokerType()->isAmazonSqs());
             $this->assertEquals("us-east-1", $sqsResult->getAmazonSqsConnectionSettings()->getBasic()->getRegionName());
 
-            /** @var QueueConnectionString $serviceBusResult */
-            $serviceBusResult = $result->getQueueConnectionStrings()["ServiceBus"];
-            $this->assertTrue($serviceBusResult->getBrokerType()->isAzureServiceBus());
-            $this->assertEquals("ns.servicebus.windows.net", $serviceBusResult->getAzureServiceBusConnectionSettings()->getPasswordless()->getNamespace());
+            if (version_compare(TestRunGuard::getServerVersionAsString(), "7.2", ">=")) {
+                $serviceBus = new QueueConnectionString();
+                $serviceBus->setName("ServiceBus");
+                $serviceBus->setBrokerType(QueueBrokerType::azureServiceBus());
+                $passwordless = new AzureServiceBusPasswordless();
+                $passwordless->setNamespace("ns.servicebus.windows.net");
+                $serviceBusSettings = new AzureServiceBusConnectionSettings();
+                $serviceBusSettings->setPasswordless($passwordless);
+                $serviceBus->setAzureServiceBusConnectionSettings($serviceBusSettings);
+
+                $this->putConnectionStrings($store, $serviceBus);
+
+                /** @var GetConnectionStringsResult $result */
+                $result = $store->maintenance()->send(new GetConnectionStringsOperation());
+
+                /** @var QueueConnectionString $serviceBusResult */
+                $serviceBusResult = $result->getQueueConnectionStrings()["ServiceBus"];
+                $this->assertTrue($serviceBusResult->getBrokerType()->isAzureServiceBus());
+                $this->assertEquals("ns.servicebus.windows.net", $serviceBusResult->getAzureServiceBusConnectionSettings()->getPasswordless()->getNamespace());
+            }
 
             if (TestRunGuard::isServerVersionGreaterOrEqualThan70()) {
                 $snowflake = new SnowflakeConnectionString();
