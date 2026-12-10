@@ -11,6 +11,7 @@ use RavenDB\ServerWide\Operations\OngoingTasks\ServerWideExternalReplication;
 use RavenDB\ServerWide\Operations\OngoingTasks\ServerWideExternalReplicationResponse;
 use RavenDB\ServerWide\Operations\OngoingTasks\ToggleServerWideTaskStateOperation;
 use RavenDB\Type\Duration;
+use RavenDB\Type\StringArray;
 use tests\RavenDB\Infrastructure\TestRunGuard;
 use tests\RavenDB\RemoteTestBase;
 
@@ -37,7 +38,7 @@ class ServerWideExternalReplicationTest extends RemoteTestBase
             $configuration = new ServerWideExternalReplication();
             $configuration->setName($name);
             $configuration->setDisabled(true);
-            $configuration->setTopologyDiscoveryUrls([$store->getUrls()[0]]);
+            $configuration->setTopologyDiscoveryUrls(StringArray::fromArray([$store->getUrls()[0]]));
             $configuration->setDelayReplicationFor(Duration::ofMinutes(3));
             $configuration->setMentorNode('A');
 
@@ -51,7 +52,7 @@ class ServerWideExternalReplicationTest extends RemoteTestBase
             $this->assertNotNull($stored);
             $this->assertTrue($stored->isDisabled());
             $this->assertEquals('A', $stored->getMentorNode());
-            $this->assertEquals([$store->getUrls()[0]], $stored->getTopologyDiscoveryUrls());
+            $this->assertEquals([$store->getUrls()[0]], $stored->getTopologyDiscoveryUrls()->getArrayCopy());
             $this->assertEquals(Duration::ofMinutes(3)->toMillis(), $stored->getDelayReplicationFor()->toMillis());
 
             $store->maintenance()->server()->send(new ToggleServerWideTaskStateOperation($name, OngoingTaskType::replication(), false));

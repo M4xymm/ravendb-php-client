@@ -2,9 +2,11 @@
 
 namespace RavenDB\ServerWide\Operations\OngoingTasks;
 
+use RavenDB\Type\StringArray;
+
 interface ServerWideTaskInterface
 {
-    public function getExcludedDatabases(): ?array;
+    public function getExcludedDatabases(): ?StringArray;
 
-    public function setExcludedDatabases(?array $excludedDatabases): void;
+    public function setExcludedDatabases(?StringArray $excludedDatabases): void;
 }

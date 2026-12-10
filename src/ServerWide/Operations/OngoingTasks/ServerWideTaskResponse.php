@@ -2,10 +2,9 @@
 
 namespace RavenDB\ServerWide\Operations\OngoingTasks;
 
-use RavenDB\Http\ResultInterface;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
-class ServerWideTaskResponse implements ResultInterface
+class ServerWideTaskResponse
 {
     #[SerializedName("Name")]
     private ?string $name = null;

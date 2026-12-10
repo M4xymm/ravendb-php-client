@@ -2,18 +2,18 @@
 
 namespace RavenDB\ServerWide\Operations\OngoingTasks;
 
-use RavenDB\Http\ResultInterface;
 use RavenDB\Type\Duration;
+use RavenDB\Type\StringArray;
 use Symfony\Component\Serializer\Attribute\Ignore;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
-class ServerWideExternalReplication implements ServerWideTaskInterface, ResultInterface
+class ServerWideExternalReplication implements ServerWideTaskInterface
 {
     #[SerializedName("Disabled")]
     private bool $disabled = false;
 
     #[SerializedName("TaskId")]
-    private int $taskId = 0;
+    private ?int $taskId = null;
 
     #[SerializedName("Name")]
     private ?string $name = null;
@@ -25,17 +25,18 @@ class ServerWideExternalReplication implements ServerWideTaskInterface, ResultIn
     private bool $pinToMentorNode = false;
 
     #[SerializedName("DelayReplicationFor")]
-    private Duration $delayReplicationFor;
+    private ?Duration $delayReplicationFor = null;
 
     #[SerializedName("TopologyDiscoveryUrls")]
-    private ?array $topologyDiscoveryUrls = null;
+    private ?StringArray $topologyDiscoveryUrls = null;
 
     #[SerializedName("ExcludedDatabases")]
-    private ?array $excludedDatabases = null;
+    private ?StringArray $excludedDatabases = null;
 
-    public function __construct()
+    #[Ignore]
+    public function getDefaultTaskName(): string
     {
-        $this->delayReplicationFor = Duration::zero();
+        return "External Replication to " . implode(",", $this->topologyDiscoveryUrls?->getArrayCopy() ?? []);
     }
 
     public function isDisabled(): bool
@@ -48,12 +49,12 @@ class ServerWideExternalReplication implements ServerWideTaskInterface, ResultIn
         $this->disabled = $disabled;
     }
 
-    public function getTaskId(): int
+    public function getTaskId(): ?int
     {
         return $this->taskId;
     }
 
-    public function setTaskId(int $taskId): void
+    public function setTaskId(?int $taskId): void
     {
         $this->taskId = $taskId;
     }
@@ -88,39 +89,33 @@ class ServerWideExternalReplication implements ServerWideTaskInterface, ResultIn
         $this->pinToMentorNode = $pinToMentorNode;
     }
 
-    public function getDelayReplicationFor(): Duration
+    public function getDelayReplicationFor(): ?Duration
     {
         return $this->delayReplicationFor;
     }
 
-    public function setDelayReplicationFor(Duration $delayReplicationFor): void
+    public function setDelayReplicationFor(?Duration $delayReplicationFor): void
     {
         $this->delayReplicationFor = $delayReplicationFor;
     }
 
-    public function getTopologyDiscoveryUrls(): ?array
+    public function getTopologyDiscoveryUrls(): ?StringArray
     {
         return $this->topologyDiscoveryUrls;
     }
 
-    public function setTopologyDiscoveryUrls(?array $topologyDiscoveryUrls): void
+    public function setTopologyDiscoveryUrls(?StringArray $topologyDiscoveryUrls): void
     {
         $this->topologyDiscoveryUrls = $topologyDiscoveryUrls;
     }
 
-    public function getExcludedDatabases(): ?array
+    public function getExcludedDatabases(): ?StringArray
     {
         return $this->excludedDatabases;
     }
 
-    public function setExcludedDatabases(?array $excludedDatabases): void
+    public function setExcludedDatabases(?StringArray $excludedDatabases): void
     {
         $this->excludedDatabases = $excludedDatabases;
-    }
-
-    #[Ignore]
-    public function getDefaultTaskName(): string
-    {
-        return "External Replication to " . implode(",", $this->topologyDiscoveryUrls ?? []);
     }
 }
