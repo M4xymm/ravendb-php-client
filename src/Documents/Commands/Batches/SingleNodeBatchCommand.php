@@ -225,6 +225,11 @@ class SingleNodeBatchCommand extends RavenCommand implements CleanCloseable
             }
         }
 
+        $shardedBatchBehavior = $this->options->getShardedOptions()?->getBatchBehavior();
+        if ($shardedBatchBehavior !== null && !$shardedBatchBehavior->isDefault()) {
+            $options .= '&shardedBatchBehavior=' . $shardedBatchBehavior;
+        }
+
         return $options;
     }
 

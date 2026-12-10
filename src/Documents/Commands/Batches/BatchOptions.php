@@ -6,6 +6,7 @@ class BatchOptions
 {
     private ?ReplicationBatchOptions $replicationOptions = null;
     private ?IndexBatchOptions $indexOptions = null;
+    private ?ShardedBatchOptions $shardedOptions = null;
 
     public function getReplicationOptions(): ?ReplicationBatchOptions
     {
@@ -25,5 +26,15 @@ class BatchOptions
     public function setIndexOptions(IndexBatchOptions $indexOptions): void
     {
         $this->indexOptions = $indexOptions;
+    }
+
+    public function getShardedOptions(): ?ShardedBatchOptions
+    {
+        return $this->shardedOptions;
+    }
+
+    public function setShardedOptions(?ShardedBatchOptions $shardedOptions): void
+    {
+        $this->shardedOptions = $shardedOptions;
     }
 }

@@ -121,6 +121,11 @@ interface DocumentQueryInterface
     function addParameter(string $name, $value): DocumentQueryInterface;
 
     function noCaching(): DocumentQueryInterface;
+
+    /**
+     * Limits a query on a sharded database to the shards holding the given document ids or prefixes.
+     */
+    function shardContext(Closure $builder): DocumentQueryInterface;
     function noTracking(): DocumentQueryInterface;
     function timings(QueryTimings &$timings): DocumentQueryInterface;
     function statistics(QueryStatistics &$stats): DocumentQueryInterface;
