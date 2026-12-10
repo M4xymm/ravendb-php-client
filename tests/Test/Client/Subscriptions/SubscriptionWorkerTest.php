@@ -433,6 +433,67 @@ class SubscriptionWorkerTest extends RemoteTestBase
         }
     }
 
+    public function testReconnectsAfterUnexpectedError(): void
+    {
+        $store = $this->getDocumentStore("subscriptions");
+        try {
+            self::storeUsers($store, 2);
+            $id = $store->subscriptions()->create(User::class);
+
+            $options = self::workerOptions($id);
+            $options->setStrategy(SubscriptionOpeningStrategy::waitForFree());
+            $worker = $store->subscriptions()->getSubscriptionWorker($options);
+
+            $thrown = false;
+            $worker->addAfterAcknowledgmentListener(function () use (&$thrown) {
+                if (!$thrown) {
+                    $thrown = true;
+                    throw new RuntimeException("Fake connection error");
+                }
+            });
+
+            $unexpectedErrors = [];
+            $worker->addOnUnexpectedSubscriptionError(function ($e) use (&$unexpectedErrors) {
+                $unexpectedErrors[] = $e;
+            });
+
+            $retries = 0;
+            $worker->addOnSubscriptionConnectionRetry(function () use (&$retries) {
+                $retries++;
+            });
+
+            $established = 0;
+            $worker->addOnEstablishedSubscriptionConnection(function () use (&$established) {
+                $established++;
+            });
+
+            $retryingSeen = false;
+            $worker->addOnStateChanged(function (SubscriptionWorker $sender, SubscriptionWorkerStatus $status) use (&$retryingSeen) {
+                if ($status->getState()->isRetrying()) {
+                    $retryingSeen = true;
+                    $this->assertNotNull($status->getFailingSinceUtc());
+                }
+            });
+
+            $processed = 0;
+            $this->runUntilNoDocsLeft($worker, function (SubscriptionBatch $batch) use (&$processed) {
+                $processed += $batch->getNumberOfItemsInBatch();
+            });
+
+            $this->assertEquals(2, $processed);
+            $this->assertCount(1, $unexpectedErrors);
+            $this->assertInstanceOf(RuntimeException::class, $unexpectedErrors[0]);
+            $this->assertEquals(1, $retries);
+            $this->assertEquals(2, $established);
+            $this->assertTrue($retryingSeen);
+
+            $store->subscriptions()->close();
+            $this->assertTrue($worker->getStatus()->getState()->isFaulted());
+        } finally {
+            $store->close();
+        }
+    }
+
     public function testCanDropSubscriptionWorker(): void
     {
         $store = $this->getDocumentStore("subscriptions");

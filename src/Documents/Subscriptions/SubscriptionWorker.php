@@ -185,7 +185,7 @@ class SubscriptionWorker
         $this->subscriptionLocalRequestExecutor?->close();
         $this->subscriptionLocalRequestExecutor = null;
 
-        if (!$this->running) {
+        if ($this->subscriber === null) {
             $this->setState(SubscriptionWorkerState::stopped());
         }
 
