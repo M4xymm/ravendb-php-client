@@ -1254,7 +1254,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $indexQuery->setTag($this->queryTag);
         $indexQuery->setSkipStatistics(!$this->queryStats->isRequestedByUser());
 
-        if ($this->pageSize != null) {
+        if ($this->pageSize !== null) {
             $indexQuery->setPageSize($this->pageSize);
         }
         return $indexQuery;
