@@ -1219,7 +1219,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         $indexQuery->setDisableCaching($this->disableCaching);
         $indexQuery->setProjectionBehavior($this->projectionBehavior);
 
-        if ($this->pageSize != null) {
+        if ($this->pageSize !== null) {
             $indexQuery->setPageSize($this->pageSize);
         }
         return $indexQuery;
