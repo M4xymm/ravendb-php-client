@@ -20,6 +20,8 @@ class AiAgentOperationsTest extends AiAgentTestBase
 {
     public function testCanRoundTripAgentConfiguration(): void
     {
+        $this->skipIfServerIsOlderThan72("Agent parameter policy and type");
+
         $store = $this->getDocumentStore();
         try {
             self::putChatConnectionString($store);
@@ -109,6 +111,8 @@ class AiAgentOperationsTest extends AiAgentTestBase
 
     public function testGetConversationMessagesOfUnknownConversationReturnsNull(): void
     {
+        $this->skipIfServerIsOlderThan72("The conversation messages endpoint");
+
         $store = $this->getDocumentStore();
         try {
             $this->assertNull($store->ai()->getConversationMessages("Conversations/does-not-exist"));

@@ -26,6 +26,13 @@ abstract class AiAgentTestBase extends RemoteTestBase
         }
     }
 
+    protected function skipIfServerIsOlderThan72(string $feature): void
+    {
+        if (version_compare(TestRunGuard::getServerVersionAsString(), "7.2", "<")) {
+            $this->markTestSkipped($feature . " requires RavenDB 7.2 or later");
+        }
+    }
+
     public function getDocumentStore(?string $database = null, bool $secured = false, ?Duration $waitForIndexingTimeout = null): DocumentStoreInterface
     {
         return parent::getDocumentStore($database ?? "ai_agents", $secured, $waitForIndexingTimeout);
