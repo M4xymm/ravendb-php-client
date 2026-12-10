@@ -244,7 +244,7 @@ class QueryOperation
                 }
             }
 
-            if (is_a($className, ValueObjectInterface::class)) { // Enums
+            if (is_a($className, ValueObjectInterface::class, true)) { // Enums
                 return new $className($document[$projectionField]);
             }
 

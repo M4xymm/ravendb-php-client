@@ -49,12 +49,6 @@ parameters:
 			path: src/Documents/Session/AdvancedSessionOperationsInterface.php
 
 		-
-			message: '#^Undefined variable\: \$id$#'
-			identifier: variable.undefined
-			count: 1
-			path: src/Documents/Session/InMemoryDocumentSessionOperations.php
-
-		-
 			message: '#^Attribute class RavenDB\\Documents\\Session\\TimeSeries\\SerializedName does not exist\.$#'
 			identifier: attribute.notFound
 			count: 4
