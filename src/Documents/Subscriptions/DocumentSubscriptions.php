@@ -30,6 +30,9 @@ class DocumentSubscriptions
 
     private DocumentStoreInterface $store;
 
+    /** @var array<int, SubscriptionWorker> */
+    private array $workers = [];
+
     public function __construct(DocumentStoreInterface $store)
     {
         $this->store = $store;
@@ -255,5 +258,73 @@ class DocumentSubscriptions
         $requestExecutor->execute($command);
 
         return $command->getResult()->getName();
+    }
+
+    /**
+     * Opens a worker that pulls documents of a subscription over TCP. Start it with run(), which blocks until the worker stops.
+     *
+     * @param string|null $className class the documents are converted to, null to receive raw arrays
+     */
+    public function getSubscriptionWorker(
+        string|SubscriptionWorkerOptions $optionsOrSubscriptionName,
+        ?string                          $className = null,
+        ?string                          $database = null
+    ): SubscriptionWorker
+    {
+        return $this->createWorker($optionsOrSubscriptionName, $className, false, $database);
+    }
+
+    /**
+     * Opens a worker for a revisions subscription. Each item's result is a Revision holding the previous and current document.
+     */
+    public function getSubscriptionWorkerForRevisions(
+        string|SubscriptionWorkerOptions $optionsOrSubscriptionName,
+        string                           $className,
+        ?string                          $database = null
+    ): SubscriptionWorker
+    {
+        return $this->createWorker($optionsOrSubscriptionName, $className, true, $database);
+    }
+
+    private function createWorker(
+        string|SubscriptionWorkerOptions $optionsOrSubscriptionName,
+        ?string                          $className,
+        bool                             $revisions,
+        ?string                          $database
+    ): SubscriptionWorker
+    {
+        if (!$this->store instanceof DocumentStoreBase) {
+            throw new IllegalStateException("Subscription workers require a DocumentStoreBase");
+        }
+        $this->store->assertInitialized();
+
+        $options = is_string($optionsOrSubscriptionName)
+            ? new SubscriptionWorkerOptions($optionsOrSubscriptionName)
+            : $optionsOrSubscriptionName;
+
+        $worker = new SubscriptionWorker($options, $className, $revisions, $this->store, $database);
+        $worker->addOnClosed(function (SubscriptionWorker $closed) {
+            unset($this->workers[spl_object_id($closed)]);
+        });
+        $this->workers[spl_object_id($worker)] = $worker;
+
+        return $worker;
+    }
+
+    /**
+     * Forces the server to close the connection of the given worker.
+     */
+    public function dropSubscriptionWorker(SubscriptionWorker $worker, ?string $database = null): void
+    {
+        $requestExecutor = $this->store->getRequestExecutor(DocumentStoreBase::getEffectiveDatabaseForStore($this->store, $database));
+
+        $requestExecutor->execute(new DropSubscriptionConnectionCommand($worker->getSubscriptionName(), $worker->getWorkerId()));
+    }
+
+    public function close(): void
+    {
+        foreach ($this->workers as $worker) {
+            $worker->close();
+        }
     }
 }
