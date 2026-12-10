@@ -41,6 +41,7 @@ use RavenDB\Documents\Session\Tokens\FieldsToFetchToken;
 use RavenDB\Documents\Session\Tokens\LoadTokenList;
 use RavenDB\Documents\Session\Tokens\QueryTokenList;
 use RavenDB\Exceptions\IllegalArgumentException;
+use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Parameters;
 use RavenDB\Type\Collection;
 use RavenDB\Type\Duration;
@@ -109,6 +110,10 @@ class DocumentQuery extends AbstractDocumentQuery
 
     private function _selectFieldsByClass(string $projectionClass, ProjectionBehavior $projectionBehavior): DocumentQueryInterface
     {
+        if ($this->isProjectInto || ($this->fieldsToFetchToken?->projections !== null && $this->fieldsToFetchToken->projections->isNotEmpty())) {
+            throw new IllegalStateException("Projection is already done. You should not project your result twice.");
+        }
+
         $ref = new ReflectionClass(new $projectionClass());
         $allProperties = $ref->getProperties(ReflectionProperty::IS_PUBLIC | ReflectionProperty::IS_PRIVATE | ReflectionProperty::IS_PROTECTED);
 
