@@ -12,6 +12,7 @@ use RavenDB\Documents\Indexes\AbstractIndexCreationTaskInterface;
 use RavenDB\Documents\Indexes\IndexCreation;
 use RavenDB\Documents\Operations\Indexes\PutIndexesOperation;
 use RavenDB\Documents\Session\InMemoryDocumentSessionOperations;
+use RavenDB\Documents\AI\AiOperations;
 use RavenDB\Documents\TimeSeries\TimeSeriesOperations;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
@@ -155,6 +156,17 @@ abstract class DocumentStoreBase implements DocumentStoreInterface
         }
 
         return $this->timeSeriesOperation;
+    }
+
+    private ?AiOperations $aiOperations = null;
+
+    public function ai(): AiOperations
+    {
+        if ($this->aiOperations == null) {
+            $this->aiOperations = new AiOperations($this);
+        }
+
+        return $this->aiOperations;
     }
 
     private ?DocumentConventions $conventions = null;

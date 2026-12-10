@@ -13,6 +13,7 @@ use RavenDB\Documents\Session\AfterConversionToEntityEventArgs;
 use RavenDB\Documents\Session\BeforeConversionToEntityEventArgs;
 use RavenDB\Documents\Session\DocumentSessionInterface;
 use RavenDB\Documents\Session\SessionOptions;
+use RavenDB\Documents\AI\AiOperations;
 use RavenDB\Documents\TimeSeries\TimeSeriesOperations;
 use RavenDB\Primitives\CleanCloseable;
 use RavenDB\Type\Duration;
@@ -124,6 +125,8 @@ interface DocumentStoreInterface
     function executeIndexes(AbstractIndexCreationTaskArray|array $tasks, ?string $database = null): void;
 
     function timeSeries(): TimeSeriesOperations;
+
+    public function ai(): AiOperations;
 
     /**
      * Gets the conventions
