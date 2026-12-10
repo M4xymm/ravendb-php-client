@@ -274,8 +274,6 @@ class IndexOperationsTest extends RemoteTestBase
                 $session->close();
             }
 
-            $this->waitForIndexing($store, $store->getDatabase());
-
             $this->waitForValue(function () use ($store) {
                 return count($store->maintenance()->send(new GetIndexErrorsOperation())[0]->getErrors());
             }, 1);
