@@ -202,7 +202,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         return ($this->selectTokens->isNotEmpty()) && ($this->selectTokens->offsetGet(0) instanceof DistinctToken);
     }
 
-    public function getFieldsToFetchToken(): FieldsToFetchToken
+    public function getFieldsToFetchToken(): ?FieldsToFetchToken
     {
         return $this->fieldsToFetchToken;
     }
@@ -1199,7 +1199,9 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
 
     public function invokeAfterStreamExecuted($result): void
     {
-        EventHelper::invoke($this->afterStreamExecutedCallback, $result);
+        foreach ($this->afterStreamExecutedCallback as $callback) {
+            $callback($result);
+        }
     }
 
     /**
