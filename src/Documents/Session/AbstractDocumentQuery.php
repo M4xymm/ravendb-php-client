@@ -2140,7 +2140,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         }
         $this->assertIsDynamicQuery($field, "orderByDistance");
 
-        $this->_orderByDistanceFromPoint("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $latitude, $longitude, $field->getRoundFactor() ?? 0, $nulls);
+        $this->_orderByDistanceFromPoint($field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])), $latitude, $longitude, $field->getRoundFactor() ?? 0, $nulls);
     }
 
     public function _orderByDistanceFromPoint(?string $fieldName, float $latitude, float $longitude, float $roundFactor = 0, ?NullsOrdering $nulls = null): void
@@ -2156,7 +2156,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         }
         $this->assertIsDynamicQuery($field, "orderByDistance");
 
-        $this->_orderByDistanceFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor() ?? 0, $nulls);
+        $this->_orderByDistanceFromWkt($field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])), $shapeWkt, $field->getRoundFactor() ?? 0, $nulls);
     }
 
     public function _orderByDistanceFromWkt(string $fieldName, string $shapeWkt, float $roundFactor = 0, ?NullsOrdering $nulls = null): void
@@ -2171,7 +2171,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             throw new IllegalArgumentException("Field cannot be null");
         }
         $this->assertIsDynamicQuery($field, "orderByDistanceDescending");
-        $this->_orderByDistanceDescendingFromPoint("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $latitude, $longitude, $field->getRoundFactor() ?? 0, $nulls);
+        $this->_orderByDistanceDescendingFromPoint($field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])), $latitude, $longitude, $field->getRoundFactor() ?? 0, $nulls);
     }
 
     public function _orderByDistanceDescendingFromPoint(string $fieldName, float $latitude, float $longitude, float $roundFactor = 0, ?NullsOrdering $nulls = null): void
@@ -2186,7 +2186,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             throw new IllegalArgumentException("Field cannot be null");
         }
         $this->assertIsDynamicQuery($field, "orderByDistanceDescending");
-        $this->_orderByDistanceDescendingFromWkt("'" . $field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])) . "'", $shapeWkt, $field->getRoundFactor() ?? 0, $nulls);
+        $this->_orderByDistanceDescendingFromWkt($field->toField(Closure::fromCallable([$this, 'ensureValidFieldName'])), $shapeWkt, $field->getRoundFactor() ?? 0, $nulls);
     }
 
     public function _orderByDistanceDescendingFromWkt(string $fieldName, string $shapeWkt, float $roundFactor = 0, ?NullsOrdering $nulls = null): void
