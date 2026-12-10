@@ -13,12 +13,6 @@ parameters:
 			path: src/Documents/Operations/Attachments/AttachmentIteratorResult.php
 
 		-
-			message: '#^Class RavenDB\\Documents\\Operations\\OngoingTasks\\OngoingTaskReplication not found\.$#'
-			identifier: class.notFound
-			count: 1
-			path: src/Documents/Operations/GetOngoingTaskInfoCommand.php
-
-		-
 			message: '#^Attribute class RavenDB\\Documents\\Operations\\SerializedName does not exist\.$#'
 			identifier: attribute.notFound
 			count: 2
