@@ -8,9 +8,11 @@ use RavenDB\Extensions\JsonExtensions;
 use RavenDB\Http\HttpClientInterface;
 use RavenDB\Http\HttpRequestInterface;
 use RavenDB\Http\HttpResponseInterface;
+use RavenDB\Http\StreamedHttpResponse;
 
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface as SymfonyHttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Component\HttpClient\HttpClient as SymfonyHttpClient;
 
 class HttpClient implements HttpClientInterface
@@ -38,7 +40,21 @@ class HttpClient implements HttpClientInterface
      * @throws Exception
      * @throws TransportExceptionInterface
      */
+    /**
+     * @throws Exception
+     * @throws TransportExceptionInterface
+     */
     public function execute(HttpRequestInterface $request): HttpResponseInterface
+    {
+        return HttpResponseTransformer::fromHttpClientResponse($this->send($request));
+    }
+
+    public function stream(HttpRequestInterface $request): StreamedHttpResponse
+    {
+        return new StreamedHttpResponse($this->send($request));
+    }
+
+    private function send(HttpRequestInterface $request): ResponseInterface
     {
         $options = array_merge($this->clientOptions, $request->getOptions());
 
@@ -48,14 +64,7 @@ class HttpClient implements HttpClientInterface
 
         $this->updateRequestBody($options);
 
-//        print_r($request->getUrl());
-//        if (array_key_exists('body', $options)) {
-//            print_r(json_decode($options['body']));
-//        }
-
-        $serverResponse = $this->getClient()->request($request->getMethod(), $request->getUrl(), $options);
-
-        return HttpResponseTransformer::fromHttpClientResponse($serverResponse);
+        return $this->getClient()->request($request->getMethod(), $request->getUrl(), $options);
     }
 
     // Symfony client use json_encode to serialize request data,
