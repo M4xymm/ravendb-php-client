@@ -17,9 +17,9 @@ class RavenDB_11604Test extends RemoteTestBase
             $session = $store->openSession();
             try {
                 $query = $session->query(User::class)
-                    ->selectFields(UserGroup::class, new QueryData(["u.'group'"], ["u.'group'"], "u"));
+                    ->selectFields(UserGroup::class);
 
-                $this->assertEquals("from 'Users' as u select u.'group'", $query->toString());
+                $this->assertEquals("from 'Users' as __alias0 select __alias0.'group'", $query->toString());
 
                 $results = $query->toList();
                 $this->assertCount(10, $results);
@@ -44,9 +44,9 @@ class RavenDB_11604Test extends RemoteTestBase
             $session = $store->openSession();
             try {
                 $query = $session->query(User::class)
-                    ->selectFields(UserWithGroup::class, new QueryData(["u.firstName", "u.'group'", "u.lastName"], ["u.firstName", "u.'group'", "u.lastName"], "u"));
+                    ->selectFields(UserWithGroup::class);
 
-                $this->assertEquals("from 'Users' as u select u.firstName, u.'group', u.lastName", $query->toString());
+                $this->assertEquals("from 'Users' as __alias0 select __alias0.firstName, __alias0.'group', __alias0.lastName", $query->toString());
 
                 $results = $query->toList();
                 $this->assertCount(10, $results);
