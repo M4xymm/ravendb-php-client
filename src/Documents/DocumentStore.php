@@ -121,9 +121,7 @@ class DocumentStore extends DocumentStoreBase
             }
         }
 
-//        if (subscriptions() != null) {
-//            subscriptions().close();
-//        }
+        $this->subscriptions()->close();
 
         $this->disposed = true;
 
