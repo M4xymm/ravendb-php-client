@@ -5,9 +5,11 @@ namespace tests\RavenDB\Http;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\DocumentStore;
 use RavenDB\Documents\Session\SucceedRequestEventArgs;
+use RavenDB\Documents\Session\TopologyUpdatedEventArgs;
 use RavenDB\Http\ClusterRequestExecutor;
 use RavenDB\Http\GetDatabaseNamesResponse;
 use RavenDB\Http\RequestExecutor;
+use RavenDB\Http\UpdateTopologyParameters;
 
 use RavenDB\ServerWide\Operations\GetDatabaseNamesOperation;
 use tests\RavenDB\RemoteTestBase;
@@ -67,6 +69,28 @@ class RequestExecutorTest extends RemoteTestBase
             $executor->execute($command);
 
             $this->assertGreaterThan(0, $executor->getTopologyEtag());
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testTopologyUpdatedEventCarriesReason(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $executor = $store->getRequestExecutor();
+
+            $reasons = [];
+            $executor->addOnTopologyUpdatedListener(function ($sender, TopologyUpdatedEventArgs $event) use (&$reasons) {
+                $this->assertNotNull($event->getTopology());
+                $reasons[] = $event->getReason();
+            });
+
+            $parameters = new UpdateTopologyParameters($executor->getPreferredNode()->currentNode);
+            $parameters->setDebugTag("test-reason");
+            $executor->updateTopologyAsync($parameters);
+
+            $this->assertEquals(["test-reason"], $reasons);
         } finally {
             $store->close();
         }

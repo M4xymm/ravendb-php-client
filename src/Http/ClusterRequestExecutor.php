@@ -187,7 +187,7 @@ class ClusterRequestExecutor extends RequestExecutor
 
                 $this->topologyEtag = $this->nodeSelector->getTopology()->getEtag();
 
-                $this->onTopologyUpdatedInvoke($newTopology);
+                $this->onTopologyUpdatedInvoke($newTopology, $parameters->getDebugTag());
             } catch (Throwable $e) {
                 if (!$this->disposed) {
                     throw $e;
