@@ -3,6 +3,12 @@
 namespace tests\RavenDB\Test\Client\Changes\_DatabaseChangesTest;
 
 use RavenDB\Documents\Changes\OnReconnect;
+use RavenDB\Documents\Operations\BulkOperationResult;
+use RavenDB\Documents\Operations\DeleteByQueryOperation;
+use RavenDB\Documents\Operations\OperationStatus;
+use RavenDB\Documents\Operations\OperationStatusChange;
+use RavenDB\Documents\Operations\PatchByQueryOperation;
+use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\Database\DatabaseDoesNotExistException;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Primitives\EventArgs;
@@ -163,5 +169,120 @@ class DatabaseChangesTest extends RemoteTestBase
         } finally {
             $store->close();
         }
+    }
+
+    public function testCanGetOperationStatusChangesOfDeleteByQuery(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $this->storeUsers($store, 10);
+
+            $changes = $store->changes(null, $this->firstNodeTag($store));
+
+            $statuses = [];
+            $observable = $changes->forAllOperations();
+            $observable->subscribe(function (OperationStatusChange $change) use (&$statuses) {
+                $statuses[$change->getOperationId()][] = $change;
+            });
+            $observable->ensureSubscribedNow();
+
+            $operation = $store->operations()->sendAsync(new DeleteByQueryOperation("from Users"));
+            $operationId = $operation->getId();
+
+            $this->assertTrue($changes->processChanges(Duration::ofSeconds(15), function () use (&$statuses, $operationId) {
+                return self::lastStatus($statuses[$operationId] ?? []) === OperationStatus::Completed;
+            }));
+
+            $state = end($statuses[$operationId])->getState();
+            $this->assertInstanceOf(BulkOperationResult::class, $state->getResult());
+            $this->assertEquals(10, $state->getResult()->getTotal());
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanGetOperationStatusChangesForOperationIdOfPatchByQuery(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $this->storeUsers($store, 10);
+
+            $changes = $store->changes(null, $this->firstNodeTag($store));
+
+            // watch-operation needs the id, so all-operations keeps the notifications sent before it is confirmed
+            $allOperations = $changes->forAllOperations();
+            $allOperations->subscribe(function () {
+            });
+            $allOperations->ensureSubscribedNow();
+
+            $operation = $store->operations()->sendAsync(new PatchByQueryOperation("from Users update { this.name = 'patched'; }"));
+
+            $statuses = [];
+            $observable = $changes->forOperationId($operation->getId());
+            $observable->subscribe(function (OperationStatusChange $change) use (&$statuses) {
+                $statuses[] = $change;
+            });
+            $observable->ensureSubscribedNow();
+
+            $otherOperationStatuses = [];
+            $otherObservable = $changes->forOperationId($operation->getId() + 1000);
+            $otherObservable->subscribe(function (OperationStatusChange $change) use (&$otherOperationStatuses) {
+                $otherOperationStatuses[] = $change;
+            });
+            $otherObservable->ensureSubscribedNow();
+
+            $this->assertTrue($changes->processChanges(Duration::ofSeconds(15), function () use (&$statuses) {
+                return self::lastStatus($statuses) === OperationStatus::Completed;
+            }));
+
+            foreach ($statuses as $status) {
+                $this->assertEquals($operation->getId(), $status->getOperationId());
+            }
+            $this->assertEquals(10, end($statuses)->getState()->getResult()->getTotal());
+            $this->assertEmpty($otherOperationStatuses);
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testOperationChangesRequireNodeTag(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $changes = $store->changes();
+
+            $this->expectException(IllegalArgumentException::class);
+            $changes->forAllOperations();
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function storeUsers($store, int $count): void
+    {
+        $session = $store->openSession();
+        try {
+            for ($i = 0; $i < $count; $i++) {
+                $session->store(new User());
+            }
+            $session->saveChanges();
+        } finally {
+            $session->close();
+        }
+    }
+
+    private function firstNodeTag($store): string
+    {
+        $requestExecutor = $store->getRequestExecutor();
+        $requestExecutor->ensureFirstTopologyUpdate();
+        return $requestExecutor->getTopologyNodes()[0]->getClusterTag();
+    }
+
+    /**
+     * @param OperationStatusChange[] $statuses
+     */
+    private static function lastStatus(array $statuses): ?OperationStatus
+    {
+        return $statuses === [] ? null : end($statuses)->getState()?->getStatus();
     }
 }

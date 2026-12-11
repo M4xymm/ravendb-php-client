@@ -5,6 +5,7 @@ namespace RavenDB\Documents;
 use Closure;
 use RavenDB\Auth\AuthOptions;
 use RavenDB\Documents\Changes\DatabaseChangesInterface;
+use RavenDB\Documents\Changes\SingleNodeDatabaseChangesInterface;
 use RavenDB\Documents\Identity\HiLoIdGeneratorInterface;
 use RavenDB\Documents\Operations\OperationExecutor;
 use RavenDB\Documents\Indexes\AbstractIndexCreationTaskArray;
@@ -151,6 +152,9 @@ interface DocumentStoreInterface
 
     public function maintenance(): MaintenanceOperationExecutor;
 
+    /**
+     * @return ($nodeTag is null ? DatabaseChangesInterface : SingleNodeDatabaseChangesInterface)
+     */
     public function changes(?string $database = null, ?string $nodeTag = null): DatabaseChangesInterface;
 
     public function operations(): OperationExecutor;
