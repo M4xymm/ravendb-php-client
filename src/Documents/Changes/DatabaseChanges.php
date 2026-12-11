@@ -3,6 +3,7 @@
 namespace RavenDB\Documents\Changes;
 
 use Closure;
+use RavenDB\Documents\Operations\OperationStatusChange;
 use RavenDB\Exceptions\Changes\ChangeProcessingException;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
@@ -18,7 +19,7 @@ use RavenDB\Utils\WebSocket\WebSocketClient;
 use RavenDB\Utils\WebSocket\WebSocketException;
 use Throwable;
 
-class DatabaseChanges implements DatabaseChangesInterface
+class DatabaseChanges implements SingleNodeDatabaseChangesInterface
 {
     private const CONNECT_TIMEOUT_SECONDS = 15;
     private const CONFIRMATION_TIMEOUT_SECONDS = 15;
@@ -108,6 +109,34 @@ class DatabaseChanges implements DatabaseChangesInterface
     public function forAllDocuments(): ChangesObservableInterface
     {
         return $this->observable("all-docs", "watch-docs", "unwatch-docs", null, DocumentChange::class);
+    }
+
+    public function forOperationId(int $operationId): ChangesObservableInterface
+    {
+        $this->assertNodeTagForOperations();
+
+        return $this->observable(
+            "operations/" . $operationId,
+            "watch-operation",
+            "unwatch-operation",
+            (string) $operationId,
+            OperationStatusChange::class,
+            fn (OperationStatusChange $change) => $change->getOperationId() === $operationId
+        );
+    }
+
+    public function forAllOperations(): ChangesObservableInterface
+    {
+        $this->assertNodeTagForOperations();
+
+        return $this->observable("all-operations", "watch-operations", "unwatch-operations", null, OperationStatusChange::class);
+    }
+
+    private function assertNodeTagForOperations(): void
+    {
+        if ($this->nodeTag === null) {
+            throw new IllegalArgumentException('Changes API must be provided a node tag in order to track node-specific operations.');
+        }
     }
 
     public function forDocumentsStartingWith(string $docIdPrefix): ChangesObservableInterface
@@ -550,7 +579,8 @@ class DatabaseChanges implements DatabaseChangesInterface
 
         $change = match ($type) {
             'Error' => $this->notifyAboutError(new RavenException($notification['Exception'] ?? 'Unknown Changes API error')),
-            'Confirm', 'AggressiveCacheChange', 'OperationStatusChange', null => null,
+            'Confirm', 'AggressiveCacheChange', null => null,
+            'OperationStatusChange' => OperationStatusChange::fromJson($value),
             'DocumentChange' => DocumentChange::fromJson($value),
             'IndexChange' => IndexChange::fromJson($value),
             'CounterChange' => CounterChange::fromJson($value),
