@@ -566,11 +566,7 @@ class RequestExecutor implements CleanCloseable
             return;
         }
 
-        if ($this->_firstTopologyUpdate !== null && !$this->disableTopologyUpdates) {
-            $topologyUpdate = $this->_firstTopologyUpdate;
-            $topologyUpdate();
-            $this->_firstTopologyUpdate = null;
-        }
+        $this->ensureFirstTopologyUpdate();
 
         $currentIndexAndNode = $this->chooseNodeForRequest($command, $sessionInfo);
 
@@ -580,6 +576,15 @@ class RequestExecutor implements CleanCloseable
         $executeOptions->setShouldRetry(true);
 
         $this->executeOnSpecificNode($command, $sessionInfo, $executeOptions);
+    }
+
+    public function ensureFirstTopologyUpdate(): void
+    {
+        if ($this->_firstTopologyUpdate !== null && !$this->disableTopologyUpdates) {
+            $topologyUpdate = $this->_firstTopologyUpdate;
+            $topologyUpdate();
+            $this->_firstTopologyUpdate = null;
+        }
     }
 
     public function chooseNodeForRequest(?RavenCommand $cmd, ?SessionInfo $sessionInfo): CurrentIndexAndNode
@@ -2287,11 +2292,12 @@ class RequestExecutor implements CleanCloseable
 //        }
 //    }
 //
-//    public CurrentIndexAndNode getRequestedNode(String nodeTag) {
-//        ensureNodeSelector();
-//
-//        return _nodeSelector.getRequestedNode(nodeTag);
-//    }
+    public function getRequestedNode(string $nodeTag): CurrentIndexAndNode
+    {
+        $this->ensureNodeSelector();
+
+        return $this->nodeSelector->getRequestedNode($nodeTag);
+    }
 //
 //   public CurrentIndexAndNode getRequestedNode(String nodeTag, boolean throwIfContainsFailures) {
 //        CurrentIndexAndNode currentIndexAndNode = getRequestedNode(nodeTag);

@@ -5,6 +5,8 @@ namespace RavenDB\Documents;
 use Closure;
 use InvalidArgumentException;
 use Ramsey\Uuid\Uuid;
+use RavenDB\Documents\Changes\DatabaseChanges;
+use RavenDB\Documents\Changes\DatabaseChangesInterface;
 use RavenDB\Documents\Identity\HiLoIdGeneratorInterface;
 use RavenDB\Documents\Operations\OperationExecutor;
 use RavenDB\Documents\Identity\MultiDatabaseHiLoIdGenerator;
@@ -43,6 +45,9 @@ class DocumentStore extends DocumentStoreBase
 //    private DatabaseSmuggler _smuggler;
 
     private string $identifier = '';
+
+    /** @var array<string, DatabaseChanges> */
+    private array $databaseChanges = [];
 
     public function getHiLoIdGenerator(): ?HiLoIdGeneratorInterface
     {
@@ -112,6 +117,10 @@ class DocumentStore extends DocumentStoreBase
 //
 //            value.getValue().close();
 //        }
+
+        foreach ($this->databaseChanges as $changes) {
+            $changes->close();
+        }
 
         if ($this->multiDbHiLo != null) {
             try {
@@ -344,6 +353,30 @@ class DocumentStore extends DocumentStoreBase
 //
 //        return _smuggler;
 //    }
+
+    /**
+     * Blocking Changes API over a WebSocket, meant for CLI processes: notifications are read only inside
+     * DatabaseChanges::processChanges(). Instances are cached per database and node tag until closed.
+     */
+    public function changes(?string $database = null, ?string $nodeTag = null): DatabaseChangesInterface
+    {
+        $this->assertInitialized();
+        $this->ensureNotClosed();
+
+        $database = $this->getEffectiveDatabase($database);
+        $key = strtolower($database) . '/' . $nodeTag;
+
+        return $this->databaseChanges[$key] ??= new DatabaseChanges(
+            $this->getRequestExecutor($database),
+            $database,
+            function (DatabaseChanges $changes) use ($key) {
+                if (($this->databaseChanges[$key] ?? null) === $changes) {
+                    unset($this->databaseChanges[$key]);
+                }
+            },
+            $nodeTag
+        );
+    }
 
     /**
      * @throws IllegalStateException
