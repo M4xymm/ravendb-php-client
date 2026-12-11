@@ -85,12 +85,6 @@ abstract class DocumentStoreBase implements DocumentStoreInterface
     }
 
 
-//    public abstract IDatabaseChanges changes();
-//
-//    public abstract IDatabaseChanges changes(String database);
-//
-//    public abstract IDatabaseChanges changes(String database, String nodeTag);
-//
 //    @Override
 //    public abstract CleanCloseable aggressivelyCacheFor(Duration cacheDuration);
 //
