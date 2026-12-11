@@ -286,8 +286,10 @@ class WebSocketClient
             // the connection is already gone
         }
 
-        fclose($this->socket);
-        $this->socket = null;
+        if ($this->socket !== null) {
+            fclose($this->socket);
+            $this->socket = null;
+        }
     }
 
     private function send(int $opcode, string $payload): void
