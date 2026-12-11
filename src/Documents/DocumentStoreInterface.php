@@ -90,8 +90,17 @@ interface DocumentStoreInterface
      */
     function removeOnFailedRequestListener(Closure $handler): void;
 
-//    void addOnTopologyUpdatedListener(EventHandler<TopologyUpdatedEventArgs> handler);
-//    void removeOnTopologyUpdatedListener(EventHandler<TopologyUpdatedEventArgs> handler);
+    /**
+     * @param Closure $handler with args: TopologyUpdatedEventArgs
+     */
+    function addOnTopologyUpdatedListener(Closure $handler): void;
+    function removeOnTopologyUpdatedListener(Closure $handler): void;
+
+    /**
+     * @param Closure $handler with args: SessionCreatedEventArgs
+     */
+    function addOnSessionCreatedListener(Closure $handler): void;
+    function removeOnSessionCreatedListener(Closure $handler): void;
 //
 //    void addOnSessionClosingListener(EventHandler<SessionClosingEventArgs> handler);
 //    void removeOnSessionClosingListener(EventHandler<SessionClosingEventArgs> handler);

@@ -291,14 +291,16 @@ class RequestExecutor implements CleanCloseable
     }
 
     private  ClosureArray $onTopologyUpdated;
-//
-//    public void addOnTopologyUpdatedListener(EventHandler<TopologyUpdatedEventArgs> handler) {
-//        _onTopologyUpdated.add(handler);
-//    }
-//
-//    public void removeOnTopologyUpdatedListener(EventHandler<TopologyUpdatedEventArgs> handler) {
-//        _onTopologyUpdated.remove(handler);
-//    }
+
+    public function addOnTopologyUpdatedListener(Closure $handler): void
+    {
+        $this->onTopologyUpdated->append($handler);
+    }
+
+    public function removeOnTopologyUpdatedListener(Closure $handler): void
+    {
+        $this->onTopologyUpdated->removeValue($handler);
+    }
 
     private function onFailedRequestInvoke(
         string $url,
@@ -571,7 +573,7 @@ class RequestExecutor implements CleanCloseable
 
                 $this->topologyEtag = $this->nodeSelector->getTopology()->getEtag();
 
-                $this->onTopologyUpdatedInvoke($topology);
+                $this->onTopologyUpdatedInvoke($topology, $parameters->getDebugTag());
             } catch (Throwable $e) {
                 if (!$this->disposed) {
                     throw $e;
@@ -2470,9 +2472,9 @@ class RequestExecutor implements CleanCloseable
         }
     }
 
-    protected function onTopologyUpdatedInvoke(Topology $newTopology): void
+    protected function onTopologyUpdatedInvoke(Topology $newTopology, ?string $reason): void
     {
-        EventHelper::invoke($this->onTopologyUpdated, $this, new TopologyUpdatedEventArgs($newTopology));
+        EventHelper::invoke($this->onTopologyUpdated, $this, new TopologyUpdatedEventArgs($newTopology, $reason));
     }
 
 //    public static class IndexAndResponse {
