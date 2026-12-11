@@ -74,7 +74,7 @@ class DatabaseChanges implements DatabaseChangesInterface
                 return true;
             }
 
-            if (hrtime(true) >= $deadline) {
+            if ($this->closed || hrtime(true) >= $deadline) {
                 return false;
             }
 
@@ -404,6 +404,8 @@ class DatabaseChanges implements DatabaseChangesInterface
 
     private function connect(): void
     {
+        $this->assertNotClosed();
+
         $this->client?->close();
         $this->client = null;
 
@@ -600,8 +602,8 @@ class DatabaseChanges implements DatabaseChangesInterface
 
         try {
             $this->requestExecutor->updateTopologyAsync($parameters);
-        } catch (Throwable $e) {
-            $this->notifyAboutError($e);
+        } catch (Throwable) {
+            // best effort like the C# fire-and-forget update: a failed refresh must not fault the subscriptions
         }
     }
 

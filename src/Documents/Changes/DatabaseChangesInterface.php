@@ -17,7 +17,9 @@ interface DatabaseChangesInterface extends
     ConnectableChangesInterface
 {
     /**
-     * Reads notifications and runs subscriber callbacks until the timeout passes or $until returns true.
+     * Reads notifications and runs subscriber callbacks until the timeout passes, $until returns true or the
+     * changes are closed. A zero timeout only dispatches notifications already read. Exceptions thrown by
+     * callbacks propagate to the caller.
      *
      * @param (Closure(): bool)|null $until checked before every read
      * @return bool whether $until was satisfied

@@ -10,6 +10,7 @@ use RavenDB\ServerWide\DatabaseRecord;
 use RavenDB\ServerWide\Operations\CreateDatabaseOperation;
 use RavenDB\ServerWide\Operations\DeleteDatabasesOperation;
 use RavenDB\Type\Duration;
+use RavenDB\Documents\Changes\DocumentChange;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
 
@@ -96,6 +97,69 @@ class DatabaseChangesTest extends RemoteTestBase
 
             $this->expectException(IllegalStateException::class);
             $observable->ensureSubscribedNow();
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testClosingFromCallbackStopsProcessingChanges(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $changes = $store->changes();
+            $observable = $changes->forAllDocuments();
+            $observable->subscribe(function () use ($changes) {
+                $changes->close();
+            });
+            $observable->ensureSubscribedNow();
+
+            $session = $store->openSession();
+            try {
+                $session->store(new User(), "users/1");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $start = hrtime(true);
+            $this->assertFalse($changes->processChanges(Duration::ofSeconds(30)));
+            $this->assertLessThan(15, (hrtime(true) - $start) / 1e9);
+            $this->assertFalse($changes->isConnected());
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanConnectToRequestedNode(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $requestExecutor = $store->getRequestExecutor();
+            $requestExecutor->ensureFirstTopologyUpdate();
+            $nodeTag = $requestExecutor->getTopologyNodes()[0]->getClusterTag();
+
+            $changes = $store->changes(null, $nodeTag);
+            $this->assertNotSame($changes, $store->changes());
+
+            $ids = [];
+            $observable = $changes->forDocument("users/1");
+            $observable->subscribe(function (DocumentChange $change) use (&$ids) {
+                $ids[] = $change->getId();
+            });
+            $observable->ensureSubscribedNow();
+
+            $session = $store->openSession();
+            try {
+                $session->store(new User(), "users/1");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $this->assertTrue($changes->processChanges(Duration::ofSeconds(10), function () use (&$ids) {
+                return count($ids) > 0;
+            }));
+            $this->assertEquals(["users/1"], $ids);
         } finally {
             $store->close();
         }

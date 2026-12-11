@@ -19,7 +19,11 @@ class ChangesTest extends RemoteTestBase
         $store = $this->getDocumentStore();
         try {
             $list = [];
+            $errors = [];
             $changes = $store->changes();
+            $changes->addOnErrorListener(function ($e) use (&$errors) {
+                $errors[] = $e;
+            });
             $changes->ensureConnectedNow();
 
             $observable = $changes->forDocument("users/1");
@@ -39,6 +43,9 @@ class ChangesTest extends RemoteTestBase
             $this->assertTrue($changes->processChanges(Duration::ofSeconds(10), function () use (&$list) {
                 return count($list) > 0;
             }));
+
+            $observable->ensureSubscribedNow();
+            $this->assertEmpty($errors);
 
             /** @var DocumentChange $documentChange */
             $documentChange = $list[0];
@@ -210,7 +217,7 @@ class ChangesTest extends RemoteTestBase
 
             (new UsersIndex())->execute($store);
             $this->waitForIndexing($store);
-            $changes->processChanges(Duration::zero());
+            $changes->processChanges(Duration::ofSeconds(1));
 
             $this->assertCount(0, $list);
 
