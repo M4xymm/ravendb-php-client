@@ -6,6 +6,7 @@ use Closure;
 use RavenDB\Auth\AuthOptions;
 use RavenDB\Documents\BulkInsert\BulkInsertOperation;
 use RavenDB\Documents\BulkInsert\BulkInsertOptions;
+use RavenDB\Documents\Changes\DatabaseChangesInterface;
 use RavenDB\Documents\Identity\HiLoIdGeneratorInterface;
 use RavenDB\Documents\Operations\OperationExecutor;
 use RavenDB\Documents\Indexes\AbstractIndexCreationTaskArray;
@@ -161,6 +162,8 @@ interface DocumentStoreInterface
     public function getRequestExecutor(?string $database = null): RequestExecutor;
 
     public function maintenance(): MaintenanceOperationExecutor;
+
+    public function changes(?string $database = null, ?string $nodeTag = null): DatabaseChangesInterface;
 
     public function operations(): OperationExecutor;
 
