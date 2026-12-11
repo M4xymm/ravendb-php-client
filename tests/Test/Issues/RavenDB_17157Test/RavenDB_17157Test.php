@@ -60,6 +60,7 @@ class RavenDB_17157Test extends RemoteTestBase
             });
 
             (new UsersIndex())->execute($store);
+            $this->waitForIndexing($store);
 
             $session = $store->openSession();
             try {
