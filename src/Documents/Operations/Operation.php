@@ -10,6 +10,7 @@ use RavenDB\Documents\Operations\Revisions\RevertResult;
 use RavenDB\Documents\Operations\Backups\BackupResult;
 use RavenDB\Documents\Operations\Backups\ShardedBackupResult;
 use RavenDB\Documents\Smuggler\ShardedSmugglerResult;
+use RavenDB\Documents\Smuggler\OfflineMigrationResult;
 use RavenDB\Documents\Smuggler\SmugglerResult;
 use RavenDB\Exceptions\ExceptionDispatcher;
 use RavenDB\Exceptions\ExceptionSchema;
@@ -193,6 +194,7 @@ class Operation
         'Raven.Client.ServerWide.Operations.RestoreResult, Raven.Client' => RestoreResult::class,
         'Raven.Client.Documents.Smuggler.ShardedSmugglerResult, Raven.Client' => ShardedSmugglerResult::class,
         'Raven.Client.Documents.Operations.Backups.ShardedBackupResult, Raven.Client' => ShardedBackupResult::class,
+        'Raven.Client.Documents.Smuggler.OfflineMigrationResult, Raven.Client' => OfflineMigrationResult::class,
     ];
 
     protected function extractResult($data): ?object
