@@ -10,7 +10,17 @@ use RavenDB\Documents\Smuggler\DatabaseItemType;
 use RavenDB\Documents\Smuggler\DatabaseSmuggler;
 use RavenDB\Documents\Smuggler\DatabaseSmugglerExportOptions;
 use RavenDB\Documents\Smuggler\DatabaseSmugglerImportOptions;
+use RavenDB\Documents\Smuggler\OfflineMigrationProgress;
+use RavenDB\Documents\Smuggler\OfflineMigrationResult;
 use RavenDB\Documents\Smuggler\SmugglerResult;
+use RavenDB\Exceptions\IllegalArgumentException;
+use RavenDB\Exceptions\RavenException;
+use RavenDB\Extensions\JsonExtensions;
+use RavenDB\Http\ServerNode;
+use RavenDB\ServerWide\DatabaseRecord;
+use RavenDB\ServerWide\Operations\Migration\OfflineMigrationConfiguration;
+use RavenDB\ServerWide\Operations\Migration\OfflineMigrationOperation;
+use RavenDB\Type\Duration;
 use tests\RavenDB\Infrastructure\Entity\Company;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
@@ -401,6 +411,52 @@ class SmugglerApiTest extends RemoteTestBase
 
         $this->assertEquals('None', $body['OperateOnTypes']);
         $this->assertEquals('Client', $body['OperateOnDatabaseRecordTypes']);
+    }
+
+    public function testOfflineMigrationSendsConfigurationToServer(): void
+    {
+        $configuration = new OfflineMigrationConfiguration('/no/such/data/dir', '/no/such/Raven.StorageExporter.exe', new DatabaseRecord('offline_migration'));
+        $configuration->setTimeout(Duration::ofMinutes(5));
+        $operation = new OfflineMigrationOperation($configuration);
+
+        $store = $this->getDocumentStore();
+        try {
+            $node = new ServerNode();
+            $node->setUrl('http://node');
+            $request = $operation->getCommand($store->getConventions())->createRequest($node);
+            $body = $request->getOptions()['json'];
+
+            $this->assertEquals('POST', $request->getMethod());
+            $this->assertEquals('http://node/admin/migrate/offline', $request->getUrl());
+            $this->assertEquals('/no/such/data/dir', $body['DataDirectory']);
+            $this->assertEquals('00:05:00', $body['Timeout']);
+            $this->assertEquals('offline_migration', $body['DatabaseRecord']['DatabaseName']);
+
+            try {
+                $store->maintenance()->server()->send($operation);
+                $this->fail('Expected the server to reject a missing data directory');
+            } catch (RavenException $e) {
+                $this->assertStringContainsString('Could not find directory', $e->getMessage());
+            }
+        } finally {
+            $store->close();
+        }
+
+        $this->expectException(IllegalArgumentException::class);
+        new OfflineMigrationOperation(new OfflineMigrationConfiguration('/data', '/exporter', null));
+    }
+
+    public function testOfflineMigrationResultExposesDataExporterCounts(): void
+    {
+        $result = JsonExtensions::getDefaultMapper()->denormalize(
+            ['DataExporter' => ['ReadCount' => 7, 'Processed' => true], 'Messages' => ['done']],
+            OfflineMigrationResult::class
+        );
+
+        $this->assertEquals(7, $result->getDataExporter()->getReadCount());
+        $progress = $result->getProgress();
+        $this->assertInstanceOf(OfflineMigrationProgress::class, $progress);
+        $this->assertEquals(7, $progress->getDataExporter()->getReadCount());
     }
 
     private function storeUsersAndIndex(DocumentStoreInterface $store): void
