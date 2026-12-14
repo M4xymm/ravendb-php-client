@@ -19,6 +19,7 @@ use ArrayObject;
 use RavenDB\Documents\Commands\KillOperationCommand;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Primitives\ClosureArray;
+use RavenDB\ServerWide\Operations\RestoreResult;
 
 class Operation
 {
@@ -181,6 +182,7 @@ class Operation
         'Raven.Client.Documents.Operations.BulkOperationResult, Raven.Client' => BulkOperationResult::class,
         'Raven.Client.Documents.Smuggler.SmugglerResult, Raven.Client' => SmugglerResult::class,
         'Raven.Client.Documents.Operations.Backups.BackupResult, Raven.Client' => BackupResult::class,
+        'Raven.Client.ServerWide.Operations.RestoreResult, Raven.Client' => RestoreResult::class,
     ];
 
     protected function extractResult($data): ?object
