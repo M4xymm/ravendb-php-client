@@ -46,4 +46,20 @@ class GetTopologyTest extends RemoteTestBase
             $store->close();
         }
     }
+
+    public function testTopologyUrlCarriesPrivateUrlsAndPromotablesFlags(): void
+    {
+        $node = new ServerNode();
+        $node->setUrl('http://127.0.0.1:8080');
+        $node->setDatabase('db1');
+
+        $this->assertEquals(
+            'http://127.0.0.1:8080/topology?name=db1',
+            (new GetDatabaseTopologyCommand())->createUrl($node)
+        );
+        $this->assertEquals(
+            'http://127.0.0.1:8080/topology?name=db1&private=true&includePromotables=true',
+            (new GetDatabaseTopologyCommand(null, null, true, true))->createUrl($node)
+        );
+    }
 }
