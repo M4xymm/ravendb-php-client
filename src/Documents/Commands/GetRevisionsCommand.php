@@ -3,6 +3,7 @@
 namespace RavenDB\Documents\Commands;
 
 use DateTime;
+use DateTimeZone;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Http\HttpRequest;
 use RavenDB\Http\HttpRequestInterface;
@@ -53,7 +54,7 @@ class GetRevisionsCommand extends RavenCommand
         }
         $command = new self();
         $command->id = $id;
-        $command->before = $before;
+        $command->before = DateTime::createFromInterface($before)->setTimezone(new DateTimeZone('UTC'));
 
         return $command;
     }

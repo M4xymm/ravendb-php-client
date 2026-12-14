@@ -322,7 +322,7 @@ class LoadOperation
         }
 
         if ($this->revisionsToIncludeByChangeVector !== null || $this->revisionsToIncludeByDateTimeBefore !== null) {
-            $this->session->registerRevisionsIncludes($result->getRevisionIncludes());
+            $this->session->registerRevisionIncludes($result->getRevisionIncludes());
         }
 
         if ($this->compareExchangeValuesToInclude != null) {
