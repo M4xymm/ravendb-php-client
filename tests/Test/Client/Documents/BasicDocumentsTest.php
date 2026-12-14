@@ -5,6 +5,7 @@ namespace tests\RavenDB\Test\Client\Documents;
 use RavenDB\Documents\Commands\GetDocumentsCommand;
 use RavenDB\Documents\Commands\GetDocumentsResult;
 use RavenDB\Documents\Session\InMemoryDocumentSessionOperations;
+use tests\RavenDB\Infrastructure\Entity\Employee;
 use tests\RavenDB\Infrastructure\Entity\Person;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
@@ -140,6 +141,43 @@ class BasicDocumentsTest extends RemoteTestBase
             $this->assertNotNull($doc2);
             $this->assertArrayHasKey("@metadata", $doc2);
             $this->assertCount(1, $doc2);
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanCalculateDocumentsByEntityCount(): void
+    {
+        $store = $this->getDocumentStore("t14_basic_documents_count");
+        try {
+            $session = $store->openSession();
+            try {
+                $jerry = new Employee();
+                $jerry->setFirstName("Jerry");
+                $session->store($jerry, "employees/1-A");
+                $egor = new Employee();
+                $egor->setFirstName("Egor");
+                $session->store($egor, "employees/2-A");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            /** @var InMemoryDocumentSessionOperations $session */
+            $session = $store->openSession();
+            try {
+                $jerry = $session->load(Employee::class, "employees/1-A");
+                $egor = $session->load(Employee::class, "employees/2-A");
+
+                $this->assertEquals(2, $session->getNumberOfEntitiesInUnitOfWork());
+
+                $session->advanced()->evict($jerry);
+                $session->advanced()->evict($egor);
+
+                $this->assertEquals(0, $session->getNumberOfEntitiesInUnitOfWork());
+            } finally {
+                $session->close();
+            }
         } finally {
             $store->close();
         }

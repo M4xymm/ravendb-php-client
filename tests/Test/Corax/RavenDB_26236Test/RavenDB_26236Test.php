@@ -5,6 +5,7 @@ namespace tests\RavenDB\Test\Corax\RavenDB_26236Test;
 use RavenDB\Documents\DocumentStoreInterface;
 use RavenDB\Documents\Operations\PatchByQueryOperation;
 use RavenDB\Documents\Queries\Spatial\PointField;
+use RavenDB\Documents\Queries\Timings\QueryTimings;
 use RavenDB\Documents\Session\DocumentQueryInterface;
 use RavenDB\Documents\Session\DocumentSessionInterface;
 use RavenDB\Documents\Session\NullsOrdering;
@@ -57,6 +58,21 @@ class RavenDB_26236Test extends RemoteTestBase
     public function testCanUsePerQueryNullsClauseWhenSortingAlphaNumeric(): void
     {
         $this->assertSingleFieldNullsOrdering("name", OrderingType::alphaNumeric(), fn(Document $d) => $d->getName());
+    }
+
+    public function testCanUsePerQueryNullsClauseWhenStreamingSortingStringViaDocumentQuery(): void
+    {
+        $this->assertStreamingNullsOrdering("t14_26236_streaming_string", "name", OrderingType::string(), fn(Document $d) => $d->getName());
+    }
+
+    public function testCanUsePerQueryNullsClauseWhenStreamingSortingIntViaDocumentQuery(): void
+    {
+        $this->assertStreamingNullsOrdering("t14_26236_streaming_int", "intValue", OrderingType::long(), fn(Document $d) => $d->getIntValue());
+    }
+
+    public function testCanUsePerQueryNullsClauseWhenStreamingSortingDoubleViaDocumentQuery(): void
+    {
+        $this->assertStreamingNullsOrdering("t14_26236_streaming_double", "doubleValue", OrderingType::double(), fn(Document $d) => $d->getDoubleValue());
     }
 
     public function testCanUsePerQueryNullsClauseWhenSortingSpatial(): void
@@ -237,15 +253,44 @@ class RavenDB_26236Test extends RemoteTestBase
         }
     }
 
+    private function assertStreamingNullsOrdering(string $database, string $field, OrderingType $ordering, callable $value): void
+    {
+        $store = $this->createStoreWithFixture($database);
+        try {
+            foreach (self::combinations() as [$isAutoIndex, $isAscending, $nullsFirst]) {
+                $session = $store->openSession();
+                try {
+                    $timings = new QueryTimings();
+                    $query = ($isAutoIndex
+                        ? $session->advanced()->documentQuery(Document::class)
+                        : $session->advanced()->documentQuery(Document::class, DocumentIndex::class))
+                        ->waitForNonStaleResults()
+                        ->timings($timings);
+                    $query = $isAscending
+                        ? $query->orderBy($field, $ordering, self::nullsOrdering($nullsFirst))
+                        : $query->orderByDescending($field, $ordering, self::nullsOrdering($nullsFirst));
+
+                    $this->assertNullsOrdering($query->toList(), $value, $isAscending, $nullsFirst);
+                    $this->assertNotNull($timings->getQueryPlan()->getOperation());
+                    $this->assertNotEquals("SortingMatch", $timings->getQueryPlan()->getOperation());
+                } finally {
+                    $session->close();
+                }
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
     private function assertNullsOrdering(array $results, callable $value, bool $isAscending, bool $nullsFirst): void
     {
         $values = array_map($value, $results);
         $this->assertSame(self::expectedOrder($values, $isAscending, $nullsFirst), $values);
     }
 
-    private function createStoreWithFixture(): DocumentStoreInterface
+    private function createStoreWithFixture(?string $database = null): DocumentStoreInterface
     {
-        $store = $this->getDocumentStore();
+        $store = $this->getDocumentStore($database);
 
         $session = $store->openSession();
         try {

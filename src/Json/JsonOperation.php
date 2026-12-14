@@ -82,7 +82,7 @@ class JsonOperation
         $oldJsonProps = array_keys($originalJson);
 
         $newFields = array_diff($newJsonProps, $oldJsonProps);
-        $removedFields = array_diff($oldJsonProps, $newJsonProps);
+        $removedFields = self::removedFields($oldJsonProps, $newJsonProps);
 
         if (count($removedFields)) {
             return true;
@@ -149,7 +149,7 @@ class JsonOperation
         $oldJsonProps = array_keys($originalJson);
 
         $newFields = array_diff($newJsonProps, $oldJsonProps);
-        $removedFields = array_diff($oldJsonProps, $newJsonProps);
+        $removedFields = self::removedFields($oldJsonProps, $newJsonProps);
 
         foreach ($removedFields as $field) {
             $docChanges->append(
@@ -387,6 +387,15 @@ class JsonOperation
     }
 
     // @todo: Check if this is right
+    private static function removedFields(array $oldJsonProps, array $newJsonProps): array
+    {
+        return array_diff(
+            $oldJsonProps,
+            $newJsonProps,
+            [DocumentsMetadata::LAST_MODIFIED, DocumentsMetadata::CHANGE_VECTOR, DocumentsMetadata::ID]
+        );
+    }
+
     private static function compareValues($oldProp, $newProp): bool
     {
         if (is_numeric($oldProp) || is_numeric($newProp)) {

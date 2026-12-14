@@ -323,14 +323,10 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
         return $this->numberOfRequests;
     }
 
-//    /**
-//     * Gets the number of entities held in memory to manage Unit of Work
-//     *
-//     * @return number of entities held in memory
-//     */
-//    public int getNumberOfEntitiesInUnitOfWork() {
-//        return documentsByEntity.size();
-//    }
+    public function getNumberOfEntitiesInUnitOfWork(): int
+    {
+        return $this->documentsByEntity->size();
+    }
 
     /**
      * Gets the store identifier for this session.
@@ -1464,11 +1460,11 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
                     continue;
                 }
 
-                $dirtyMetadata = $this->updateMetadataModifications($entity->getValue()->getMetadataInstance(), $entity->getValue()->getMetadata());
+                $this->updateMetadataModifications($entity->getValue()->getMetadataInstance(), $entity->getValue()->getMetadata());
 
                 $document = $this->entityToJson->convertEntityToJson($entity->getKey(), $entity->getValue());
 
-                if (!$this->isEntityChanged($document, $entity->getValue()) && !$dirtyMetadata) {
+                if (!$this->isEntityChanged($document, $entity->getValue())) {
                     continue;
                 }
 
