@@ -39,7 +39,16 @@ class QueryStreamCommand extends RavenCommand
     public function createUrl(ServerNode $serverNode): string
     {
         $url = $serverNode->getUrl() . '/databases/' . $serverNode->getDatabase() . '/streams/queries';
-        return $this->format === null ? $url : $url . '?format=' . urlencode($this->format);
+
+        $params = [];
+        if ($this->format !== null) {
+            $params[] = 'format=' . urlencode($this->format);
+        }
+        if (!empty(trim($this->indexQuery->getTag() ?? ''))) {
+            $params[] = 'tag=' . rawurlencode($this->indexQuery->getTag());
+        }
+
+        return empty($params) ? $url : $url . '?' . implode('&', $params);
     }
 
     public function createRequest(ServerNode $serverNode): HttpRequestInterface
