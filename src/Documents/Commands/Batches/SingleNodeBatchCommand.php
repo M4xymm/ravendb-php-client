@@ -56,6 +56,10 @@ class SingleNodeBatchCommand extends RavenCommand implements CleanCloseable
                 /** @var PutAttachmentCommandData $putAttachmentCommandData */
                 $putAttachmentCommandData = $command;
 
+                if ($putAttachmentCommandData->getRemoteParameters()?->getFlags()?->isRemote()) {
+                    continue;
+                }
+
                 if ($this->attachmentStreams == null) {
                     $this->attachmentStreams = [];
                 }

@@ -2,6 +2,8 @@
 
 namespace RavenDB\Documents\BulkInsert;
 
+use RavenDB\Documents\Operations\Attachments\StoreAttachmentParametersInterface;
+
 class AttachmentsBulkInsert
 {
     private BulkInsertOperation $operation;
@@ -14,11 +16,20 @@ class AttachmentsBulkInsert
     }
 
     /**
-     * @param string|resource $stream
+     * @param string|resource|null $stream ignored when parameters are given
      */
-    public function store(string $name, mixed $stream, ?string $contentType = null): void
+    public function store(StoreAttachmentParametersInterface|string $nameOrParameters, mixed $stream = null, ?string $contentType = null): void
     {
+        $name = $nameOrParameters;
+        $remoteParameters = null;
+        if ($nameOrParameters instanceof StoreAttachmentParametersInterface) {
+            $name = $nameOrParameters->getName();
+            $stream = $nameOrParameters->getStream();
+            $contentType = $nameOrParameters->getContentType();
+            $remoteParameters = $nameOrParameters->getRemoteParameters();
+        }
+
         $bytes = is_resource($stream) ? stream_get_contents($stream) : $stream;
-        $this->operation->storeAttachment($this->id, $name, $bytes, $contentType);
+        $this->operation->storeAttachment($this->id, $name, $bytes, $contentType, $remoteParameters);
     }
 }
