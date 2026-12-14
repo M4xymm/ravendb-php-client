@@ -9,6 +9,7 @@ use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\DocumentStoreInterface;
 use RavenDB\Documents\Identity\GenerateEntityIdOnTheClient;
 use RavenDB\Documents\Operations\BulkInsertProgress;
+use RavenDB\Documents\Operations\Attachments\RemoteAttachmentParameters;
 use RavenDB\Documents\Operations\GetOperationStateCommand;
 use RavenDB\Documents\Operations\OperationStatus;
 use RavenDB\Documents\Operations\OperationStatusChange;
@@ -189,7 +190,7 @@ class BulkInsertOperation
     /**
      * @internal use attachmentsFor()
      */
-    public function storeAttachment(string $id, string $name, string $bytes, ?string $contentType): void
+    public function storeAttachment(string $id, string $name, string $bytes, ?string $contentType, ?RemoteAttachmentParameters $remoteParameters = null): void
     {
         $this->assertCanWrite();
         $this->assertNoTimeSeriesInProgress();
@@ -200,6 +201,9 @@ class BulkInsertOperation
             $command['ContentType'] = $contentType;
         }
         $command['ContentLength'] = strlen($bytes);
+        if ($remoteParameters !== null) {
+            $command['RemoteParameters'] = $remoteParameters->serialize();
+        }
 
         $this->write(self::toJson($command) . $bytes);
     }

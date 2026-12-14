@@ -10,6 +10,7 @@ use RavenDB\Documents\Attachments\RemoteAttachmentsDestinationConfiguration;
 use RavenDB\Documents\Attachments\RemoteAttachmentsDestinationConfigurationMap;
 use RavenDB\Documents\Attachments\RemoteAttachmentsS3Settings;
 use RavenDB\Documents\Attachments\AttachmentType;
+use RavenDB\Documents\Commands\Batches\PutAttachmentCommandData;
 use RavenDB\Documents\Operations\Attachments\GetAttachmentOperation;
 use RavenDB\Documents\Operations\Attachments\PutAttachmentOperation;
 use RavenDB\Documents\Operations\Attachments\RemoteAttachmentParameters;
@@ -219,6 +220,89 @@ class RemoteAttachmentsTest extends RemoteTestBase
             } finally {
                 $session->close();
             }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testPutAttachmentCommandDataSerializesRemoteParameters(): void
+    {
+        $remoteParameters = new RemoteAttachmentParameters("S3-Users", new DateTime("2030-01-01 10:00:00", new DateTimeZone("Europe/Warsaw")));
+        $command = new PutAttachmentCommandData("users/1", "report.pdf", "abc", "application/pdf", null, $remoteParameters);
+
+        $json = $command->serialize(null);
+
+        $this->assertSame(
+            ["At" => "2030-01-01T09:00:00.0000000Z", "Identifier" => "S3-Users", "Flags" => "None"],
+            $json["RemoteParameters"]
+        );
+        $this->assertNull((new PutAttachmentCommandData("users/1", "report.pdf", "abc", null, null))->serialize(null)["RemoteParameters"]);
+    }
+
+    public function testSessionStoreAttachmentWithRemoteParameters(): void
+    {
+        $this->skipBeforeRemoteAttachments();
+
+        $store = $this->getDocumentStore();
+        try {
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $session->store($user, "users/1");
+
+                $parameters = new StoreAttachmentParameters("report.pdf", "abc");
+                $parameters->setContentType("application/pdf");
+                $parameters->setRemoteParameters(new RemoteAttachmentParameters("S3-Users", new DateTime("2030-01-01 10:00:00", new DateTimeZone("Europe/Warsaw"))));
+                $session->advanced()->attachments()->store("users/1", $parameters);
+
+                $byEntity = new StoreAttachmentParameters("invoice.pdf", "def");
+                $byEntity->setRemoteParameters(new RemoteAttachmentParameters("S3-Invoices", new DateTime("2030-02-01 00:00:00", new DateTimeZone("UTC"))));
+                $session->advanced()->attachments()->store($user, $byEntity);
+
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $attachment = $store->operations()->send(new GetAttachmentOperation("users/1", "report.pdf", AttachmentType::document(), null));
+            $this->assertEquals("abc", $attachment->getData());
+            $this->assertEquals("application/pdf", $attachment->getDetails()->getContentType());
+            $remoteParameters = $attachment->getDetails()->getRemoteParameters();
+            $this->assertEquals("S3-Users", $remoteParameters->getIdentifier());
+            $this->assertEquals("2030-01-01T09:00:00+00:00", $remoteParameters->getAt()->format(DATE_ATOM));
+
+            $attachment = $store->operations()->send(new GetAttachmentOperation("users/1", "invoice.pdf", AttachmentType::document(), null));
+            $this->assertEquals("def", $attachment->getData());
+            $this->assertEquals("S3-Invoices", $attachment->getDetails()->getRemoteParameters()->getIdentifier());
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testBulkInsertAttachmentWithRemoteParameters(): void
+    {
+        $this->skipBeforeRemoteAttachments();
+
+        $store = $this->getDocumentStore();
+        try {
+            $parameters = new StoreAttachmentParameters("report.pdf", "abc");
+            $parameters->setContentType("application/pdf");
+            $parameters->setRemoteParameters(new RemoteAttachmentParameters("S3-Users", new DateTime("2030-01-01 10:00:00", new DateTimeZone("Europe/Warsaw"))));
+
+            $bulkInsert = $store->bulkInsert();
+            try {
+                $bulkInsert->store(new User(), "users/1");
+                $bulkInsert->attachmentsFor("users/1")->store($parameters);
+            } finally {
+                $bulkInsert->close();
+            }
+
+            $attachment = $store->operations()->send(new GetAttachmentOperation("users/1", "report.pdf", AttachmentType::document(), null));
+            $this->assertEquals("abc", $attachment->getData());
+            $this->assertEquals("application/pdf", $attachment->getDetails()->getContentType());
+            $remoteParameters = $attachment->getDetails()->getRemoteParameters();
+            $this->assertEquals("S3-Users", $remoteParameters->getIdentifier());
+            $this->assertEquals("2030-01-01T09:00:00+00:00", $remoteParameters->getAt()->format(DATE_ATOM));
         } finally {
             $store->close();
         }
