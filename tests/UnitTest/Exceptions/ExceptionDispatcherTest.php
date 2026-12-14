@@ -2,6 +2,7 @@
 
 namespace tests\RavenDB\UnitTest\Exceptions;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RavenDB\Constants\HttpStatusCode;
 use RavenDB\Exceptions\BadResponseException;
@@ -93,9 +94,7 @@ class ExceptionDispatcherTest extends TestCase
         return $cases;
     }
 
-    /**
-     * @dataProvider serverTypes
-     */
+    #[DataProvider('serverTypes')]
     public function testDispatchesServerErrorTypeToMatchingException(string $serverType, string $expectedClass): void
     {
         $exception = self::dispatch(['Type' => $serverType], HttpStatusCode::INTERNAL_SERVER_ERROR);

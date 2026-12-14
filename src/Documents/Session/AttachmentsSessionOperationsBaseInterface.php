@@ -3,6 +3,7 @@
 namespace RavenDB\Documents\Session;
 
 use RavenDB\Documents\Operations\Attachments\AttachmentNameArray;
+use RavenDB\Documents\Operations\Attachments\StoreAttachmentParametersInterface;
 
 interface AttachmentsSessionOperationsBaseInterface
 {
@@ -16,11 +17,11 @@ interface AttachmentsSessionOperationsBaseInterface
     /**
      * Stores attachment to be sent in the session.
      * @param object|string|null $idOrEntity Entity or Document Id
-     * @param string|null $name Name of attachment
-     * @param mixed $stream Attachment stream
-     * @param string|null $contentType Content type
+     * @param StoreAttachmentParametersInterface|string|null $nameOrParameters Name of attachment, or parameters with name, stream, content type and remote upload settings
+     * @param mixed $stream Attachment stream, ignored when parameters are given
+     * @param string|null $contentType Content type, ignored when parameters are given
      */
-    public function store(object|string|null $idOrEntity, ?string $name, mixed $stream, ?string $contentType = null): void;
+    public function store(object|string|null $idOrEntity, StoreAttachmentParametersInterface|string|null $nameOrParameters, mixed $stream = null, ?string $contentType = null): void;
 
     /**
      * Stores attachment to be sent in the session.

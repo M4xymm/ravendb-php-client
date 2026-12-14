@@ -2,9 +2,12 @@
 
 namespace RavenDB\Documents\Operations\Attachments;
 
+use DateTimeImmutable;
 use DateTimeInterface;
+use DateTimeZone;
 use RavenDB\Documents\Attachments\RemoteAttachmentFlags;
 use RavenDB\Exceptions\IllegalArgumentException;
+use RavenDB\Primitives\NetISO8601Utils;
 use RavenDB\Utils\StringUtils;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
@@ -62,5 +65,14 @@ class RemoteAttachmentParameters
     public function setFlags(RemoteAttachmentFlags|string|int|null $flags): void
     {
         $this->flags = $flags === null || $flags instanceof RemoteAttachmentFlags ? $flags : RemoteAttachmentFlags::fromValue($flags);
+    }
+
+    public function serialize(): array
+    {
+        return [
+            'At' => NetISO8601Utils::format(DateTimeImmutable::createFromInterface($this->at)->setTimezone(new DateTimeZone('UTC'))),
+            'Identifier' => $this->identifier,
+            'Flags' => (string) ($this->flags ?? RemoteAttachmentFlags::none()),
+        ];
     }
 }

@@ -10,6 +10,8 @@ use RavenDB\Documents\Commands\Batches\MoveAttachmentCommandData;
 use RavenDB\Documents\Commands\Batches\PutAttachmentCommandData;
 use RavenDB\Documents\Operations\Attachments\AttachmentName;
 use RavenDB\Documents\Operations\Attachments\AttachmentNameArray;
+use RavenDB\Documents\Operations\Attachments\RemoteAttachmentParameters;
+use RavenDB\Documents\Operations\Attachments\StoreAttachmentParametersInterface;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Extensions\JsonExtensions;
@@ -55,29 +57,38 @@ class DocumentSessionAttachmentsBase extends AdvancedSessionExtensionBase
         $this->store($idOrEntity, $name, DataPart::fromPath($filePath), mime_content_type($filePath));
     }
 
-    public function store(object|string|null $idOrEntity, ?string $name, mixed $stream, ?string $contentType = null): void
+    public function store(object|string|null $idOrEntity, StoreAttachmentParametersInterface|string|null $nameOrParameters, mixed $stream = null, ?string $contentType = null): void
     {
+        $name = $nameOrParameters;
+        $remoteParameters = null;
+        if ($nameOrParameters instanceof StoreAttachmentParametersInterface) {
+            $name = $nameOrParameters->getName();
+            $stream = $nameOrParameters->getStream();
+            $contentType = $nameOrParameters->getContentType();
+            $remoteParameters = $nameOrParameters->getRemoteParameters();
+        }
+
         if (is_object($idOrEntity)) {
-            $this->storeByEntity($idOrEntity, $name, $stream, $contentType);
+            $this->storeByEntity($idOrEntity, $name, $stream, $contentType, $remoteParameters);
             return;
         }
         if (is_string($idOrEntity)) {
-            $this->storeById($idOrEntity, $name, $stream, $contentType);
+            $this->storeById($idOrEntity, $name, $stream, $contentType, $remoteParameters);
             return;
         }
         throw new IllegalArgumentException('Wrong argument type');
     }
 
-    protected function storeByEntity(?object $entity, ?string $name, mixed $stream, ?string $contentType = null): void
+    protected function storeByEntity(?object $entity, ?string $name, mixed $stream, ?string $contentType = null, ?RemoteAttachmentParameters $remoteParameters = null): void
     {
         $document = $this->session->documentsByEntity->get($entity);
         if ($document == null) {
             $this->throwEntityNotInSessionOrMissingId($entity);
         }
-        $this->storeById($document->getId(), $name, $stream, $contentType);
+        $this->storeById($document->getId(), $name, $stream, $contentType, $remoteParameters);
     }
 
-    protected function storeById(?string $documentId, ?string $name, mixed $stream, ?string $contentType = null): void
+    protected function storeById(?string $documentId, ?string $name, mixed $stream, ?string $contentType = null, ?RemoteAttachmentParameters $remoteParameters = null): void
     {
         if (StringUtils::isBlank($documentId)) {
             throw new IllegalArgumentException("DocumentId cannot be null");
@@ -111,7 +122,7 @@ class DocumentSessionAttachmentsBase extends AdvancedSessionExtensionBase
             $this->throwDocumentAlreadyDeleted($documentId, $name, "store", null, $documentId);
         }
 
-        $this->defer(new PutAttachmentCommandData($documentId, $name, $stream, $contentType, null));
+        $this->defer(new PutAttachmentCommandData($documentId, $name, $stream, $contentType, null, $remoteParameters));
     }
 
 
