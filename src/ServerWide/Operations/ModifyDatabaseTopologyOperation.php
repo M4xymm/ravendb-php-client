@@ -6,6 +6,7 @@ use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Http\RavenCommand;
 use RavenDB\ServerWide\DatabaseTopology;
+use RavenDB\Utils\ClientShardHelper;
 use RavenDB\Utils\StringUtils;
 
 class ModifyDatabaseTopologyOperation implements ServerOperationInterface
@@ -13,7 +14,7 @@ class ModifyDatabaseTopologyOperation implements ServerOperationInterface
     private string $databaseName;
     private DatabaseTopology $databaseTopology;
 
-    public function __construct(?string $databaseName, ?DatabaseTopology $databaseTopology)
+    public function __construct(?string $databaseName, ?DatabaseTopology $databaseTopology, ?int $shardNumber = null)
     {
         if ($databaseTopology == null) {
             throw new IllegalArgumentException("DatabaseTopology cannot be null");
@@ -22,7 +23,7 @@ class ModifyDatabaseTopologyOperation implements ServerOperationInterface
             throw new IllegalArgumentException("DatabaseName cannot be null");
         }
 
-        $this->databaseName = $databaseName;
+        $this->databaseName = $shardNumber === null ? $databaseName : ClientShardHelper::toShardName($databaseName, $shardNumber);
         $this->databaseTopology = $databaseTopology;
     }
 

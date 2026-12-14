@@ -7,6 +7,7 @@ use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Http\RavenCommand;
 use RavenDB\Type\StringArray;
+use RavenDB\Utils\ClientShardHelper;
 
 // !status = DONE
 class DeleteDatabasesOperation implements ServerOperationInterface
@@ -18,10 +19,14 @@ class DeleteDatabasesOperation implements ServerOperationInterface
      * @param bool               $hardDelete
      * @param string             $fromNode
      * @param Duration|null $timeToWaitForConfirmation
+     * @param int|null $shardNumber
      */
-    public function __construct($databaseNameOrParameters, bool $hardDelete = false, string $fromNode = '', ?Duration $timeToWaitForConfirmation = null)
+    public function __construct($databaseNameOrParameters, bool $hardDelete = false, string $fromNode = '', ?Duration $timeToWaitForConfirmation = null, ?int $shardNumber = null)
     {
         if (!$databaseNameOrParameters instanceof DeleteDatabaseCommandParameters) {
+            if ($shardNumber !== null) {
+                $databaseNameOrParameters = ClientShardHelper::toShardName($databaseNameOrParameters, $shardNumber);
+            }
             $this->initWithDatabaseName($databaseNameOrParameters, $hardDelete, $fromNode, $timeToWaitForConfirmation);
             return;
         }
@@ -57,6 +62,12 @@ class DeleteDatabasesOperation implements ServerOperationInterface
 
         if ($parameters->getDatabaseNames() == null || count($parameters->getDatabaseNames()) == 0) {
             throw new IllegalArgumentException("Database names cannot be null");
+        }
+
+        foreach ($parameters->getDatabaseNames() as $databaseName) {
+            if (str_contains($databaseName, '$') && count($parameters->getFromNodes()) == 0) {
+                throw new IllegalArgumentException("Must specify node when deleting a shard.");
+            }
         }
 
         $this->parameters = $parameters;

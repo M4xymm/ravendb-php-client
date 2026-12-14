@@ -2,9 +2,6 @@
 
 namespace RavenDB\ServerWide\Operations;
 
-interface TopologyConfigurationBuilderInterface
+interface TopologyConfigurationBuilderInterface extends TopologyConfigurationBuilderBaseInterface
 {
-    public function addNode(string $nodeTag): TopologyConfigurationBuilderInterface;
-
-    public function enableDynamicNodesDistribution(): TopologyConfigurationBuilderInterface;
 }

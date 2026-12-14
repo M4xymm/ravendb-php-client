@@ -22,7 +22,9 @@ use RavenDB\ServerWide\GetDatabaseRecordOperation;
 use RavenDB\ServerWide\Operations\AddDatabaseNodeOperation;
 use RavenDB\ServerWide\Operations\CreateDatabaseOperation;
 use RavenDB\ServerWide\Operations\DatabasePutResult;
+use RavenDB\ServerWide\Operations\DeleteDatabaseCommandParameters;
 use RavenDB\ServerWide\Operations\DeleteDatabasesOperation;
+use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\ServerWide\Operations\GetServerWideOperationStateCommand;
 use RavenDB\Type\Duration;
 use RavenDB\ServerWide\Operations\ModifyConflictSolverOperation;
@@ -405,6 +407,8 @@ class DatabasesTest extends RemoteTestBase
             [new ModifyConflictSolverOperation("db", null, true), "/admin/replication/conflicts/solver?name=db", ["ResolveByCollection" => null, "ResolveToLatest" => true]],
             [new ModifyDatabaseTopologyOperation("db", $topology), "/admin/databases/topology/modify?name=db", null],
             [new PromoteDatabaseNodeOperation("db", "B"), "/admin/databases/promote?name=db&node=B", null],
+            [new PromoteDatabaseNodeOperation("db", "B", 1), "/admin/databases/promote?name=db%241&node=B", null],
+            [new ModifyDatabaseTopologyOperation("db", $topology, 2), "/admin/databases/topology/modify?name=db%242", null],
             [new ReorderDatabaseMembersOperation("db", ["B", "A"], true), "/admin/databases/reorder?name=db", ["MembersOrder" => ["B", "A"], "Fixed" => true]],
             [new SetDatabaseDynamicDistributionOperation("db", true), "/admin/databases/dynamic-node-distribution?name=db&enable=true", null],
             [new SetDatabaseDynamicDistributionOperation("db", false), "/admin/databases/dynamic-node-distribution?name=db&enable=false", null],
@@ -424,6 +428,25 @@ class DatabasesTest extends RemoteTestBase
 
         $topologyRequest = (new ModifyDatabaseTopologyOperation("db", $topology))->getCommand($conventions)->createRequest($node);
         $this->assertSame(["A"], $topologyRequest->getOptions()["json"]["Members"]);
+
+        $addNodeRequest = (new AddDatabaseNodeOperation("db", "B", 1))->getCommand($conventions)->createRequest($node);
+        $this->assertSame("PUT", $addNodeRequest->getMethod());
+        $this->assertSame('http://node/admin/databases/node?name=db$1&node=B', $addNodeRequest->getUrl());
+
+        $deleteRequest = (new DeleteDatabasesOperation("db", true, "A", null, 1))->getCommand($conventions)->createRequest($node);
+        $this->assertSame("DELETE", $deleteRequest->getMethod());
+        $this->assertSame("http://node/admin/databases", $deleteRequest->getUrl());
+        $this->assertSame(['db$1'], $deleteRequest->getOptions()["json"]["DatabaseNames"]);
+        $this->assertSame(["A"], $deleteRequest->getOptions()["json"]["FromNodes"]);
+
+        $parameters = new DeleteDatabaseCommandParameters();
+        $parameters->setDatabaseNames(['db$1']);
+        try {
+            new DeleteDatabasesOperation($parameters);
+            $this->fail("Expected deleting a shard without a node to be rejected");
+        } catch (IllegalArgumentException $e) {
+            $this->assertSame("Must specify node when deleting a shard.", $e->getMessage());
+        }
 
         $record = new DatabaseRecord("db");
         $record->setTopology($topology);
