@@ -228,4 +228,42 @@ class LazyTest extends RemoteTestBase
             $store->close();
         }
     }
+
+    public function testUnlessAccessedLazyLoadsAreNoOp(): void
+    {
+        $store = $this->getDocumentStore('LazyTest_' . bin2hex(random_bytes(4)));
+        try {
+            $session = $store->openSession();
+            try {
+                $session->advanced()->lazily()->load(User::class, "users/1");
+                $session->advanced()->lazily()->load(User::class, "users/2");
+                $this->assertEquals(0, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testWithPaging(): void
+    {
+        $store = $this->getDocumentStore('LazyTest_' . bin2hex(random_bytes(4)));
+        try {
+            $session = $store->openSession();
+            try {
+                $u1 = $session->advanced()->lazily()->load(User::class, ["users/1"]);
+                $u2 = $session->advanced()->lazily()->load(User::class, ["users/2"]);
+
+                $this->assertNull($u1->getValue()["users/1"]);
+                $this->assertNull($u2->getValue()["users/2"]);
+
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
 }
