@@ -123,6 +123,11 @@ abstract class RavenCommand
         return $this->canCache;
     }
 
+    public function setCanCache(bool $canCache): void
+    {
+        $this->canCache = $canCache;
+    }
+
     public function canCacheAggressively(): bool
     {
         return $this->canCacheAggressively;

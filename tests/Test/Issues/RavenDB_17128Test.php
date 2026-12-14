@@ -7,6 +7,8 @@ use RavenDB\Documents\Session\TransactionMode;
 use RavenDB\Exceptions\ClusterTransactionConcurrencyException;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
+use RavenDB\Documents\Commands\PutDocumentCommand;
+use RavenDB\Exceptions\ConcurrencyException;
 
 class RavenDB_17128Test extends RemoteTestBase
 {
@@ -116,6 +118,94 @@ class RavenDB_17128Test extends RemoteTestBase
             } finally {
                 $session->close();
                 $session2->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testConcurrencyExceptionShouldIncludeConflictsInfoDocumentsSingleNode(): void
+    {
+        $store = $this->getDocumentStore("t15_17128");
+        try {
+            $session = $store->openSession(self::clusterWideOptions());
+            try {
+                $user1 = new User();
+                $user1->setAge(1);
+                $session->store($user1, "objects/1");
+
+                $user2 = new User();
+                $user2->setAge(2);
+                $session->store($user2, "objects/2");
+
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            $session2 = $store->openSession();
+            try {
+                $session->advanced()->setUseOptimisticConcurrency(true);
+                $session2->advanced()->setUseOptimisticConcurrency(true);
+
+                $o1 = $session->load(User::class, "objects/1");
+                $o2 = $session->load(User::class, "objects/2");
+
+                $o12 = $session2->load(User::class, "objects/1");
+                $o22 = $session2->load(User::class, "objects/2");
+
+                $o12->setAge(12);
+                $o22->setAge(22);
+
+                $session2->saveChanges();
+
+                $o1->setAge(13);
+                $o2->setAge(23);
+
+                try {
+                    $session->saveChanges();
+                    $this->fail("ConcurrencyException expected");
+                } catch (ConcurrencyException $ex) {
+                    $this->assertNotNull($ex->getExpectedChangeVector());
+                    $this->assertNotNull($ex->getActualChangeVector());
+                }
+            } finally {
+                $session->close();
+                $session2->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testConcurrencyExceptionShouldIncludeConflictsInfoDocumentPut(): void
+    {
+        $store = $this->getDocumentStore("t15_17128");
+        try {
+            $session = $store->openSession(self::clusterWideOptions());
+            try {
+                $user = new User();
+                $user->setAge(1);
+                $session->store($user, "objects/1");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $doc = $session->load(User::class, "objects/1");
+                $changeVector = $session->advanced()->getChangeVectorFor($doc);
+
+                try {
+                    $store->getRequestExecutor()->execute(new PutDocumentCommand("new/1", $changeVector, ["Name" => "ayende"]));
+                    $this->fail("ConcurrencyException expected");
+                } catch (ConcurrencyException $ex) {
+                    $this->assertEquals($changeVector, $ex->getExpectedChangeVector());
+                }
+            } finally {
+                $session->close();
             }
         } finally {
             $store->close();

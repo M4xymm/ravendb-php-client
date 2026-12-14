@@ -36,7 +36,7 @@ class MultiLoaderWithInclude implements LoaderWithIncludeInterface
      * load(string $className, string $id): object
      *
      * @param string $className Result class
-     * @param string|StringArray $ids Ids to load
+     * @param string|StringArray|array $ids Ids to load
      * @return ObjectArray|object|null Map id to entity
      */
     public function load(string $className, ...$ids)
@@ -49,6 +49,8 @@ class MultiLoaderWithInclude implements LoaderWithIncludeInterface
         $loadSingleObject = false;
         if ($ids[0] instanceof StringArray) {
             $idsStringArray = $ids[0];
+        } elseif (is_array($ids[0])) {
+            $idsStringArray = StringArray::fromArray($ids[0]);
         } else {
             $loadSingleObject = count($ids) == 1;
             foreach ($ids as $id) {

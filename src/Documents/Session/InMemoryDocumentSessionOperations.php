@@ -2719,23 +2719,20 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
                 return false;
             }
 
-//          @todo: check this code - it doesnt do anything so it's commented out
-//
-//            if (includes == null) {
-//                continue;
-//            }
-//
-//            for (String include : includes) {
-//                final boolean[] hasAll = {true}; //using fake array here to force final keyword on variable
-//
-//                IncludesUtil.include(documentInfo.getDocument(), include, s -> hasAll[0] &= isLoaded(s));
-//
-//                if (!hasAll[0]) {
-//                    return false;
-//                }
-//
-//            }
-//
+            if ($includes == null) {
+                continue;
+            }
+
+            foreach ($includes as $include) {
+                $hasAll = true;
+                IncludesUtil::include($documentInfo->getDocument(), $include, function (string $includedId) use (&$hasAll) {
+                    $hasAll = $hasAll && $this->isLoaded($includedId);
+                });
+
+                if (!$hasAll) {
+                    return false;
+                }
+            }
         }
 
         return true;
