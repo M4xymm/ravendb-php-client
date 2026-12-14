@@ -70,6 +70,12 @@ class DocumentQueryCustomizationDelegate implements DocumentQueryCustomizationIn
         return $this;
     }
 
+    public function shardContext(Closure $builder): DocumentQueryCustomizationInterface
+    {
+        $this->query->_shardContext($builder);
+        return $this;
+    }
+
     public function noTracking(): DocumentQueryCustomizationInterface
     {
         $this->query->_noTracking();

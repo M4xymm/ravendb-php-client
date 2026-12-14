@@ -2,9 +2,12 @@
 
 namespace RavenDB\Documents\Smuggler;
 
+use RavenDB\Documents\Operations\OperationProgressInterface;
+use RavenDB\Exceptions\UnsupportedOperationException;
+use RavenDB\Extensions\JsonExtensions;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
-abstract class SmugglerProgressBase
+abstract class SmugglerProgressBase implements OperationProgressInterface
 {
     #[SerializedName('DatabaseRecord')]
     private ?DatabaseRecordProgress $databaseRecord = null;
@@ -173,5 +176,43 @@ abstract class SmugglerProgressBase
     public function setTimeSeriesDeletedRanges(?CountsWithSkippedCountAndLastEtag $timeSeriesDeletedRanges): void
     {
         $this->timeSeriesDeletedRanges = $timeSeriesDeletedRanges;
+    }
+
+    protected function copyCountsFrom(SmugglerProgressBase $source): void
+    {
+        $this->databaseRecord = $source->databaseRecord;
+        $this->documents = $source->documents;
+        $this->revisionDocuments = $source->revisionDocuments;
+        $this->tombstones = $source->tombstones;
+        $this->conflicts = $source->conflicts;
+        $this->identities = $source->identities;
+        $this->indexes = $source->indexes;
+        $this->compareExchange = $source->compareExchange;
+        $this->subscriptions = $source->subscriptions;
+        $this->replicationHubCertificates = $source->replicationHubCertificates;
+        $this->counters = $source->counters;
+        $this->timeSeries = $source->timeSeries;
+        $this->compareExchangeTombstones = $source->compareExchangeTombstones;
+        $this->timeSeriesDeletedRanges = $source->timeSeriesDeletedRanges;
+    }
+
+    public function toJson(): array
+    {
+        return JsonExtensions::getDefaultMapper()->normalize($this);
+    }
+
+    public function clone(): OperationProgressInterface
+    {
+        throw new UnsupportedOperationException();
+    }
+
+    public function canMerge(): bool
+    {
+        return false;
+    }
+
+    public function mergeWith(OperationProgressInterface $progress): void
+    {
+        throw new UnsupportedOperationException();
     }
 }

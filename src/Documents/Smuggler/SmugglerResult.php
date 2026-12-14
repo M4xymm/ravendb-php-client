@@ -2,9 +2,12 @@
 
 namespace RavenDB\Documents\Smuggler;
 
+use RavenDB\Documents\Operations\OperationProgressInterface;
+use RavenDB\Documents\Operations\OperationResultInterface;
+use RavenDB\Exceptions\UnsupportedOperationException;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
-class SmugglerResult extends SmugglerProgressBase
+class SmugglerResult extends SmugglerProgressBase implements OperationResultInterface
 {
     /** @var array<string>|null */
     #[SerializedName('Messages')]
@@ -76,21 +79,18 @@ class SmugglerResult extends SmugglerProgressBase
     public function getProgress(): SmugglerProgress
     {
         $progress = $this->createProgress();
-        $progress->setDatabaseRecord($this->getDatabaseRecord());
-        $progress->setDocuments($this->getDocuments());
-        $progress->setRevisionDocuments($this->getRevisionDocuments());
-        $progress->setTombstones($this->getTombstones());
-        $progress->setConflicts($this->getConflicts());
-        $progress->setIdentities($this->getIdentities());
-        $progress->setIndexes($this->getIndexes());
-        $progress->setCompareExchange($this->getCompareExchange());
-        $progress->setSubscriptions($this->getSubscriptions());
-        $progress->setReplicationHubCertificates($this->getReplicationHubCertificates());
-        $progress->setCounters($this->getCounters());
-        $progress->setTimeSeries($this->getTimeSeries());
-        $progress->setCompareExchangeTombstones($this->getCompareExchangeTombstones());
-        $progress->setTimeSeriesDeletedRanges($this->getTimeSeriesDeletedRanges());
+        $progress->copyCountsFrom($this);
         return $progress;
+    }
+
+    public function isShouldPersist(): bool
+    {
+        return true;
+    }
+
+    public function mergeWith(OperationProgressInterface|OperationResultInterface $other): void
+    {
+        throw new UnsupportedOperationException();
     }
 
     protected function createProgress(): SmugglerProgress

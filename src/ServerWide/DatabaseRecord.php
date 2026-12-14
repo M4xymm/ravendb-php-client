@@ -9,7 +9,9 @@ use RavenDB\Documents\Indexes\RollingIndexArray;
 use RavenDB\Documents\Operations\Revisions\RevisionsCollectionConfiguration;
 use RavenDB\Documents\Operations\Revisions\RevisionsConfiguration;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesConfiguration;
+use RavenDB\ServerWide\Sharding\ShardingConfiguration;
 
+use Symfony\Component\Serializer\Attribute\Ignore;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
 // @todo: Add serialized names to properties
@@ -42,6 +44,9 @@ class DatabaseRecord
 
     #[SerializedName("Topology")]
     private ?DatabaseTopology $topology = null;
+
+    #[SerializedName("Sharding")]
+    private ?ShardingConfiguration $sharding = null;
 
     #[SerializedName("ConflictSolverConfig")]
     private ConflictSolver $conflictSolverConfig;
@@ -216,6 +221,22 @@ class DatabaseRecord
     public function setTopology(?DatabaseTopology $topology): void
     {
         $this->topology = $topology;
+    }
+
+    public function getSharding(): ?ShardingConfiguration
+    {
+        return $this->sharding;
+    }
+
+    public function setSharding(?ShardingConfiguration $sharding): void
+    {
+        $this->sharding = $sharding;
+    }
+
+    #[Ignore]
+    public function isSharded(): bool
+    {
+        return count($this->sharding?->getShards() ?? []) > 0;
     }
 
 //    public Map<String, SorterDefinition> getSorters() {

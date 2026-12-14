@@ -13,6 +13,7 @@ use RavenDB\Constants\Headers;
 use RavenDB\Documents\Operations\OperationExecutor;
 use RavenDB\Documents\Commands\Batches\BatchOptions;
 use RavenDB\Documents\Commands\Batches\IndexBatchOptions;
+use RavenDB\Documents\Commands\Batches\ShardedBatchOptions;
 use RavenDB\Documents\Operations\SessionOperationExecutor;
 use RavenDB\Documents\Commands\Batches\BatchPatchCommandData;
 use RavenDB\Documents\Commands\Batches\CommandDataInterface;
@@ -509,6 +510,14 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
 
         $this->disableAtomicDocumentWritesInClusterWideTransaction =
             $options->getDisableAtomicDocumentWritesInClusterWideTransaction();
+
+        $shardedBatchOptions = ShardedBatchOptions::for(
+            $options->getShardedBatchBehavior() ?? $this->requestExecutor->getConventions()->getSharding()->getBatchBehavior()
+        );
+        if ($shardedBatchOptions !== null) {
+            $this->saveChangesOptions = new BatchOptions();
+            $this->saveChangesOptions->setShardedOptions($shardedBatchOptions);
+        }
     }
 
     /**
