@@ -12,6 +12,7 @@ class SessionOptions
     private ?RequestExecutor $requestExecutor = null;
     private TransactionMode $transactionMode;
     private bool $disableAtomicDocumentWritesInClusterWideTransaction = false;
+    private ?ShardedBatchBehavior $shardedBatchBehavior = null;
 
     public function __construct()
     {
@@ -93,5 +94,18 @@ class SessionOptions
     public function getDisableAtomicDocumentWritesInClusterWideTransaction(): bool
     {
         return $this->disableAtomicDocumentWritesInClusterWideTransaction;
+    }
+
+    /**
+     * Overrides DocumentConventions::getSharding()->getBatchBehavior() for this session.
+     */
+    public function getShardedBatchBehavior(): ?ShardedBatchBehavior
+    {
+        return $this->shardedBatchBehavior;
+    }
+
+    public function setShardedBatchBehavior(?ShardedBatchBehavior $shardedBatchBehavior): void
+    {
+        $this->shardedBatchBehavior = $shardedBatchBehavior;
     }
 }

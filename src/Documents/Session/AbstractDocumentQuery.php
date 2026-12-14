@@ -2,6 +2,7 @@
 
 namespace RavenDB\Documents\Session;
 
+use RavenDB\Documents\Session\Querying\Sharding\QueryShardedContextBuilder;
 use Closure;
 use DateTime;
 use RavenDB\Constants\DocumentsIndexingFields;
@@ -2042,6 +2043,13 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
     public function _noCaching(): void
     {
         $this->disableCaching = true;
+    }
+
+    public function _shardContext(Closure $builder): void
+    {
+        $context = new QueryShardedContextBuilder();
+        $builder($context);
+        $this->queryParameters->offsetSet(QueryShardedContextBuilder::PARAMETER_NAME, $context->toParameter());
     }
 
     protected ?QueryTimings $queryTimings = null;
