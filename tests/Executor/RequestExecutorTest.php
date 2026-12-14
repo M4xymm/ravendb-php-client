@@ -7,6 +7,7 @@ use Exception;
 use RavenDB\Documents\Commands\GetNextOperationIdCommand;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\Operations\DatabaseHealthCheckCommand;
+use RavenDB\Documents\DocumentStore;
 use RavenDB\Documents\Session\BeforeRequestEventArgs;
 use RavenDB\Exceptions\Database\DatabaseDoesNotExistException;
 use RavenDB\Http\NodeSelector;
@@ -15,6 +16,7 @@ use RavenDB\Http\ServerNode;
 use RavenDB\Http\ServerNodeRole;
 use RavenDB\Http\Topology;
 use RavenDB\Http\UpdateTopologyParameters;
+use RavenDB\ServerWide\GetDatabaseRecordOperation;
 use RavenDB\ServerWide\Operations\GetDatabaseNamesOperation;
 use RuntimeException;
 use tests\RavenDB\RemoteTestBase;
@@ -220,11 +222,12 @@ class RequestExecutorTest extends RemoteTestBase
                     $executor->close();
                 }
             } catch (\Throwable $exception) {
+                $this->assertStringStartsWith('Failed to retrieve database topology from all known nodes.', $exception->getMessage());
+
                 $cause = $exception->getPrevious();
 
                 $this->assertNotNull($cause);
-                $this->assertInstanceOf(Exception::class, $cause);
-                $this->assertStringStartsWith('Could not resolve host: no-such-host for "http://no-such-host:8081/databases/db1/operations/next-operation-id"', $cause->getMessage());
+                $this->assertStringContainsString('no-such-host', $cause->getMessage());
             }
         } finally {
             $store->close();
@@ -361,5 +364,67 @@ class RequestExecutorTest extends RemoteTestBase
         $topology->setEtag(1);
         $topology->setNodes($nodes);
         return $topology;
+    }
+
+    public function testThrowsInformativeErrorWhenUsingNonRavenDbUrl(): void
+    {
+        $message = $this->messageOfFirstRequestAgainstFakeServer('<html><body>Cats are cute</body></html>', 'text/html');
+
+        $this->assertStringContainsString('does not point to a RavenDB server', $message);
+        $this->assertStringContainsString('Cats are cute', $message);
+    }
+
+    public function testThrowsInformativeErrorWhenServerReturnsUnrelatedJson(): void
+    {
+        $message = $this->messageOfFirstRequestAgainstFakeServer('{"status":"ok","service":"some-other-api","version":"2.0"}', 'application/json');
+
+        $this->assertStringContainsString('does not point to a RavenDB server', $message);
+        $this->assertStringContainsString('some-other-api', $message);
+    }
+
+    private function messageOfFirstRequestAgainstFakeServer(string $body, string $contentType): string
+    {
+        $router = tempnam(sys_get_temp_dir(), 'fake-http-server');
+        file_put_contents($router, '<?php header("Content-Type: " . getenv("FAKE_CONTENT_TYPE")); echo getenv("FAKE_BODY");');
+
+        $probe = stream_socket_server('tcp://127.0.0.1:0');
+        $address = stream_socket_get_name($probe, false);
+        fclose($probe);
+
+        $server = proc_open(
+            [PHP_BINARY, '-S', $address, $router],
+            [['pipe', 'r'], ['file', $router . '.log', 'w'], ['file', $router . '.log', 'w']],
+            $pipes,
+            null,
+            array_merge(getenv(), ['FAKE_BODY' => $body, 'FAKE_CONTENT_TYPE' => $contentType])
+        );
+
+        try {
+            $deadline = microtime(true) + 10;
+            while (($connection = @fsockopen('tcp://' . $address, -1, $errorCode, $errorMessage, 0.1)) === false) {
+                $this->assertLessThan($deadline, microtime(true), 'Fake HTTP server did not start: ' . $errorMessage);
+                usleep(10_000);
+            }
+            fclose($connection);
+
+            $store = new DocumentStore(['http://' . $address], 'test');
+            try {
+                $store->initialize();
+                $store->maintenance()->server()->send(new GetDatabaseRecordOperation($store->getDatabase()));
+                $this->fail('Expected the request against a non RavenDB server to throw');
+            } catch (\PHPUnit\Framework\AssertionFailedError $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                $this->assertNotInstanceOf(\Error::class, $e);
+                return $e->getMessage();
+            } finally {
+                $store->close();
+            }
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
+            @unlink($router);
+            @unlink($router . '.log');
+        }
     }
 }

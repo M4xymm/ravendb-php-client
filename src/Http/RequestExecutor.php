@@ -10,7 +10,6 @@ use Ramsey\Uuid\Uuid;
 use RavenDB\Auth\AuthOptions;
 use RavenDB\Constants\Headers;
 use RavenDB\Constants\HttpStatusCode;
-use RavenDB\Exceptions\ExecutionException;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\MalformedURLException;
 use RavenDB\Exceptions\RavenTimeoutException;
@@ -433,7 +432,14 @@ class RequestExecutor implements CleanCloseable
         $executor->usePrivateUrls = $usePrivateUrls;
         $executor->includePromotables = $includePromotables;
 
-        $executor->firstTopologyUpdate($initialUrls, self::$GLOBAL_APPLICATION_IDENTIFIER);
+        try {
+            $executor->firstTopologyUpdate($initialUrls, self::$GLOBAL_APPLICATION_IDENTIFIER);
+        } catch (Throwable) {
+            // like C#, a failed first topology update is retried and raised by the next request
+            $executor->_firstTopologyUpdate = function () use ($executor, $initialUrls) {
+                $executor->firstTopologyUpdate($initialUrls, self::$GLOBAL_APPLICATION_IDENTIFIER);
+            };
+        }
 
         return $executor;
     }
@@ -945,80 +951,67 @@ class RequestExecutor implements CleanCloseable
             array_map(fn(Url $url) => $url->getValue(), $initialUrls->getArrayCopy())
         );
 
-        $list = [];
+        $errors = [];
 
-            /** @var Url $url */
-            foreach ($initialUrls as $url) {
-                try {
-                    $serverNode = new ServerNode();
-                    $serverNode->setUrl($url);
-                    $serverNode->setDatabase($this->databaseName);
+        /** @var Url $url */
+        foreach ($initialUrls as $url) {
+            try {
+                $serverNode = new ServerNode();
+                $serverNode->setUrl($url);
+                $serverNode->setDatabase($this->databaseName);
 
-                    $updateParameters = new UpdateTopologyParameters($serverNode);
-                    $updateParameters->setTimeoutInMs(PHP_INT_MAX);
-                    $updateParameters->setDebugTag("first-topology-update");
-                    $updateParameters->setApplicationIdentifier($applicationIdentifier);
+                $updateParameters = new UpdateTopologyParameters($serverNode);
+                $updateParameters->setTimeoutInMs(PHP_INT_MAX);
+                $updateParameters->setDebugTag("first-topology-update");
+                $updateParameters->setApplicationIdentifier($applicationIdentifier);
 
-                    $this->updateTopologyAsync($updateParameters);
+                $this->updateTopologyAsync($updateParameters);
 
-                    $this->initializeUpdateTopologyTimer();
-
-                    $this->topologyTakenFromNode = $serverNode;
-                    return;
-                } catch (Throwable $e) {
-                    if ($e instanceof ExecutionException && $e->getPrevious() instanceof AuthorizationException) {
-                        // auth exceptions will always happen, on all nodes
-                        // so errors immediately
-                        $this->lastKnownUrls = $initialUrls;
-                        throw $e->getCause();
-                    }
-
-                    if ($e instanceof ExecutionException && $e->getPrevious() instanceof DatabaseDoesNotExistException) {
-                        // Will happen on all node in the cluster,
-                        // so errors immediately
-                        $this->lastKnownUrls = $initialUrls;
-                        throw $e->getPrevious();
-                    }
-
-                    $list[$url->getValue()] = $e;
-                }
-            }
-
-            if ($this->tryLoadTopologyFromCache()) {
-                return;
-            }
-
-            $topology = new Topology();
-            $topology->setEtag($this->topologyEtag);
-
-            $topologyNodes = $this->getTopologyNodes();
-            if ($topologyNodes == null) {
-                $databaseName = $this->databaseName;
-                $topologyNodes = array_map(function($url) use ($databaseName) {
-                            $serverNode = new ServerNode();
-                            $serverNode->setUrl($url);
-                            $serverNode->setDatabase($databaseName);
-                            $serverNode->setClusterTag("!");
-                            return $serverNode;
-                }, $initialUrls->getArrayCopy());
-            }
-
-            $topology->setNodes($topologyNodes);
-
-            $this->nodeSelector = new NodeSelector($topology, $this->timerClock());
-
-            if (!empty($initialUrls)) {
                 $this->initializeUpdateTopologyTimer();
+
+                $this->topologyTakenFromNode = $serverNode;
                 return;
+            } catch (AuthorizationException|DatabaseDoesNotExistException $e) {
+                // will happen on all nodes, so errors immediately
+                $this->lastKnownUrls = $initialUrls;
+                throw $e;
+            } catch (Throwable $e) {
+                $errors[$url->getValue()] = $e;
             }
+        }
 
-            $this->lastKnownUrls = $initialUrls;
+        $this->setupNodeSelectorOnFailure($initialUrls);
 
-            $details = [];
-            foreach ($list as $url => $exception) {
-                $details[] = $url . ' -> ' . ($exception != null ? $exception->getMessage() : '');
-            }
-            $this->throwExceptions(implode(", ", $details));
+        if ($this->tryLoadTopologyFromCache()) {
+            $this->initializeUpdateTopologyTimer();
+            return;
+        }
+
+        $this->lastKnownUrls = $initialUrls;
+
+        $this->throwExceptions($errors);
+    }
+
+    private function setupNodeSelectorOnFailure(UrlArray $initialUrls): void
+    {
+        $topology = new Topology();
+        $topology->setEtag($this->topologyEtag);
+
+        $topologyNodes = $this->getTopologyNodes();
+        if ($topologyNodes == null) {
+            $databaseName = $this->databaseName;
+            $topologyNodes = array_map(function ($url) use ($databaseName) {
+                $serverNode = new ServerNode();
+                $serverNode->setUrl($url);
+                $serverNode->setDatabase($databaseName);
+                $serverNode->setClusterTag("!");
+                return $serverNode;
+            }, $initialUrls->getArrayCopy());
+        }
+
+        $topology->setNodes($topologyNodes);
+
+        $this->nodeSelector = new NodeSelector($topology, $this->timerClock());
     }
 
     protected function getTopologyCacheFileName(): string
@@ -1045,9 +1038,28 @@ class RequestExecutor implements CleanCloseable
         return true;
     }
 
-    protected function throwExceptions(?string $details): void
+    /**
+     * @param array<string, Throwable> $errors
+     */
+    protected function throwExceptions(array $errors): void
     {
-        throw new IllegalStateException("Failed to retrieve database topology from all known nodes" . PHP_EOL . $details);
+        throw new IllegalStateException(
+            "Failed to retrieve database topology from all known nodes." . PHP_EOL . self::describeNodeErrors($errors),
+            reset($errors) ?: null
+        );
+    }
+
+    /**
+     * @param array<string, Throwable> $errors
+     */
+    protected static function describeNodeErrors(array $errors): string
+    {
+        $lines = [];
+        foreach ($errors as $url => $error) {
+            $lines[] = $url . ' -> ' . $error->getMessage();
+        }
+
+        return implode(PHP_EOL, $lines);
     }
 
     public static function validateUrls($initialUrls, ?AuthOptions $authOptions): UrlArray

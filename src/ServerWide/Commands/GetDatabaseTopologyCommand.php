@@ -2,13 +2,17 @@
 
 namespace RavenDB\ServerWide\Commands;
 
+use RavenDB\Http\HttpCache;
 use RavenDB\Http\HttpRequest;
 use RavenDB\Http\HttpRequestInterface;
+use RavenDB\Http\HttpResponse;
 use RavenDB\Http\RavenCommand;
+use RavenDB\Http\ResponseDisposeHandling;
 use RavenDB\Http\ServerNode;
 use RavenDB\Http\Topology;
 use RavenDB\Type\Duration;
 use RavenDB\Utils\UrlUtils;
+use Throwable;
 
 class GetDatabaseTopologyCommand extends RavenCommand
 {
@@ -69,6 +73,17 @@ class GetDatabaseTopologyCommand extends RavenCommand
         }
 
         $this->result = $this->getMapper()->deserialize($response, $this->getResultClass(), 'json');
+    }
+
+    public function processResponse(?HttpCache $cache, ?HttpResponse $response, string $url): ResponseDisposeHandling
+    {
+        TopologyCommandHelper::assertTopologyResponse($url, $response, 'Nodes');
+
+        try {
+            return parent::processResponse($cache, $response, $url);
+        } catch (Throwable $e) {
+            TopologyCommandHelper::throwParseFailure($url, $response, $e);
+        }
     }
 
     public function isReadRequest(): bool
