@@ -6,6 +6,8 @@ use Closure;
 use RavenDB\Auth\AuthOptions;
 use RavenDB\Documents\Changes\DatabaseChangesInterface;
 use RavenDB\Documents\Changes\SingleNodeDatabaseChangesInterface;
+use RavenDB\Documents\BulkInsert\BulkInsertOperation;
+use RavenDB\Documents\BulkInsert\BulkInsertOptions;
 use RavenDB\Documents\Identity\HiLoIdGeneratorInterface;
 use RavenDB\Documents\Operations\OperationExecutor;
 use RavenDB\Documents\Indexes\AbstractIndexCreationTaskArray;
@@ -140,10 +142,8 @@ interface DocumentStoreInterface
      */
     public function getUrls(): ?UrlArray;
 
-//    BulkInsertOperation bulkInsert();
-//
-//    BulkInsertOperation bulkInsert(?string $database = '', ?BulkInsertOption $options);
-//
+    public function bulkInsert(?string $database = null, ?BulkInsertOptions $options = null): BulkInsertOperation;
+
 //    DocumentSubscriptions subscriptions();
 
     public function getDatabase(): ?string;
