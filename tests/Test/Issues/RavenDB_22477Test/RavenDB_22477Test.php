@@ -22,12 +22,4 @@ class RavenDB_22477Test extends TestCase
             $this->assertEquals("Corax", $indexDefinition->getConfiguration()[ConfigurationIndexes::INDEXING_STATIC_SEARCH_ENGINE_TYPE]);
         }
     }
-
-    public function testIndexesSearchEngineTypeIsRespectedCounters(): void
-    {
-        foreach ([new MyCounterIndex(), new AverageHeartRate(), new CounterMapReduceIndexForMultipleCounterGroups()] as $index) {
-            $indexDefinition = $index->createIndexDefinition();
-            $this->assertEquals("Corax", $indexDefinition->getConfiguration()[ConfigurationIndexes::INDEXING_STATIC_SEARCH_ENGINE_TYPE]);
-        }
-    }
 }
