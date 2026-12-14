@@ -48,7 +48,9 @@ class ClusterRequestExecutor extends RequestExecutor
         ?string $databaseName,
         ?AuthOptions $authOptions,
 //        ExecutorService executorService,
-        ?DocumentConventions $conventions = null
+        ?DocumentConventions $conventions = null,
+        bool $usePrivateUrls = false,
+        bool $includePromotables = false
     ): ClusterRequestExecutor {
         $executor = new ClusterRequestExecutor(
             $databaseName,

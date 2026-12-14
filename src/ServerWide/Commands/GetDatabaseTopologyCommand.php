@@ -15,8 +15,12 @@ class GetDatabaseTopologyCommand extends RavenCommand
     private ?string $applicationIdentifier = null;
     private ?string $debugTag = null;
 
-    public function __construct(?string $debugTag = null, ?string $applicationIdentifier = null)
-    {
+    public function __construct(
+        ?string $debugTag = null,
+        ?string $applicationIdentifier = null,
+        private readonly bool $usePrivateUrls = false,
+        private readonly bool $includePromotables = false
+    ) {
         parent::__construct(Topology::class);
         $this->debugTag = $debugTag;
         $this->applicationIdentifier = $applicationIdentifier;
@@ -34,6 +38,14 @@ class GetDatabaseTopologyCommand extends RavenCommand
 
         if ($this->applicationIdentifier != null) {
             $url .= "&applicationIdentifier=" . urlEncode($this->applicationIdentifier);
+        }
+
+        if ($this->usePrivateUrls) {
+            $url .= "&private=true";
+        }
+
+        if ($this->includePromotables) {
+            $url .= "&includePromotables=true";
         }
 
         if (strpos(strtolower($serverNode->getUrl()),".fiddler") !== false) {

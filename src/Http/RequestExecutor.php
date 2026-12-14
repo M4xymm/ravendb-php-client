@@ -374,6 +374,9 @@ class RequestExecutor implements CleanCloseable
 //        return trustStore;
 //    }
 
+    private bool $usePrivateUrls = false;
+    private bool $includePromotables = false;
+
     protected function __construct(
         ?string $databaseName,
         ?AuthOptions $authOptions,
@@ -405,6 +408,8 @@ class RequestExecutor implements CleanCloseable
      * @param string|null $databaseName
      * @param AuthOptions|null $authOptions
      * @param DocumentConventions $conventions
+     * @param bool $usePrivateUrls
+     * @param bool $includePromotables
      * @return RequestExecutor
      * @throws Throwable
      */
@@ -412,7 +417,9 @@ class RequestExecutor implements CleanCloseable
         $initialUrls,
         ?string $databaseName,
         ?AuthOptions $authOptions,
-        DocumentConventions $conventions
+        DocumentConventions $conventions,
+        bool $usePrivateUrls = false,
+        bool $includePromotables = false
     ): RequestExecutor {
         if (is_array($initialUrls)) {
             $initialUrls = UrlArray::fromArray($initialUrls);
@@ -423,6 +430,8 @@ class RequestExecutor implements CleanCloseable
               $authOptions,
               $conventions
         );
+        $executor->usePrivateUrls = $usePrivateUrls;
+        $executor->includePromotables = $includePromotables;
 
         $executor->firstTopologyUpdate($initialUrls, self::$GLOBAL_APPLICATION_IDENTIFIER);
 
@@ -546,7 +555,9 @@ class RequestExecutor implements CleanCloseable
 
                 $command = new GetDatabaseTopologyCommand(
                     $parameters->getDebugTag(),
-                    $this->getConventions()->isSendApplicationIdentifier() ? $parameters->getApplicationIdentifier() : null
+                    $this->getConventions()->isSendApplicationIdentifier() ? $parameters->getApplicationIdentifier() : null,
+                    $this->usePrivateUrls,
+                    $this->includePromotables
                 );
                 $options = new ExecuteOptions();
                 $options->setNodeIndex(null);
