@@ -91,6 +91,40 @@ class BulkInsertsTest extends RemoteTestBase
         }
     }
 
+    public function testCanKillBulkInsert(): void
+    {
+        $store = $this->getDocumentStore("t10_kill_bulk_insert");
+        try {
+            $bulkInsert = $store->bulkInsert();
+            for ($i = 0; $i < 2000; $i++) {
+                $user = new User();
+                $user->setName("New Data");
+                $bulkInsert->store($user);
+            }
+
+            $bulkInsert->abort();
+
+            try {
+                $user = new User();
+                $user->setName("New Data");
+                $bulkInsert->store($user);
+                $this->fail("Store after abort should throw");
+            } catch (BulkInsertAbortedException) {
+            }
+
+            $bulkInsert->close();
+
+            $session = $store->openSession();
+            try {
+                $this->assertEquals(0, $session->query(User::class)->waitForNonStaleResults()->count());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
     public function testShouldNotAcceptIdsEndingWithPipeLine(): void
     {
         $store = $this->getDocumentStore();

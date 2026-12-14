@@ -2,6 +2,7 @@
 
 namespace tests\RavenDB\Test\Client\BulkInsert;
 
+use RavenDB\Documents\Operations\Counters\GetCountersOperation;
 use RavenDB\Exceptions\IllegalArgumentException;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
@@ -100,6 +101,42 @@ class BulkInsertCountersTest extends RemoteTestBase
             $this->expectException(IllegalArgumentException::class);
             $this->expectExceptionMessage("Document id cannot be null or empty");
             $bulkInsert->countersFor(null);
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testIncrementCounterInSeparateBulkInserts(): void
+    {
+        $store = $this->getDocumentStore("t10_bulk_separate_counters");
+        try {
+            $bulkInsert = $store->bulkInsert();
+            $user1 = new User();
+            $user1->setName("Aviv1");
+            $bulkInsert->store($user1);
+            $userId1 = $user1->getId();
+
+            $user2 = new User();
+            $user2->setName("Aviv2");
+            $bulkInsert->store($user2);
+            $userId2 = $user2->getId();
+            $bulkInsert->close();
+
+            $bulkInsert = $store->bulkInsert();
+            $counter = $bulkInsert->countersFor($userId1);
+            $counter->increment("likes", 100);
+            $bulkInsert->countersFor($userId2)->increment("votes", 1000);
+            $counter->increment("downloads", 500);
+            $bulkInsert->close();
+
+            $values = [];
+            foreach ($store->operations()->send(new GetCountersOperation($userId1, ["likes", "downloads"]))->getCounters() as $counterDetail) {
+                $values[$counterDetail->getCounterName()] = $counterDetail->getTotalValue();
+            }
+            $this->assertEquals(["likes" => 100, "downloads" => 500], $values);
+
+            $votes = $store->operations()->send(new GetCountersOperation($userId2, ["votes"]))->getCounters()[0];
+            $this->assertEquals(1000, $votes->getTotalValue());
         } finally {
             $store->close();
         }

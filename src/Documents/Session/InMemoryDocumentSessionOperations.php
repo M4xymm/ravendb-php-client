@@ -1190,6 +1190,10 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
             $this->removeIdFromKnownMissingIds($id);
         }
 
+        if ($changeVector === null && $id !== null && $this->transactionMode->isClusterWide()) {
+            $changeVector = $this->getClusterSession()->tryGetMissingAtomicGuardFor($id);
+        }
+
         $documentInfo = new DocumentInfo();
         $documentInfo->setId($id);
         $documentInfo->setMetadata($metadata);
@@ -1273,7 +1277,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
             switch ($commandData->getType()->getValue()) {
                 case CommandType::PUT :
                 case CommandType::DELETE :
-                    if ($commandData->getChangeVector() != null) {
+                    if ($commandData->getChangeVector() !== null) {
                         throw new IllegalStateException("Optimistic concurrency for " . $commandData->getId() . " is not supported when using a cluster transaction");
                     }
                     break;

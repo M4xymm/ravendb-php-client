@@ -111,4 +111,54 @@ class RavenDB_20883Test extends RemoteTestBase
         $this->assertFalse($metadata->isDirty());
         $this->assertCount(1, $session->advanced()->attachments()->getNames($user));
     }
+
+    public function testNumber_Of_Counters_Needs_To_Match(): void
+    {
+        $store = $this->getDocumentStore("t10_20883_counters");
+        try {
+            $store->addBeforeStoreListener(function ($sender, BeforeStoreEventArgs $e) {
+                if ($e->getEntity() instanceof User) {
+                    $e->getDocumentMetadata()->put(DocumentsMetadata::COLLECTION, "Users");
+                    $e->getDocumentMetadata()->put("Prop", uniqid());
+                }
+            });
+
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setName("Test");
+                $session->store($user, "users/1");
+                $session->countersFor($user)->increment("counter-1", 3);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $user = $session->load(User::class, "users/1");
+                $this->assertCountersInMetadata($session, $user);
+
+                $user->setName("Test 2");
+                $session->saveChanges();
+                $this->assertCountersInMetadata($session, $user);
+
+                $session->advanced()->clear();
+                $user = $session->load(User::class, "users/1");
+                $this->assertCountersInMetadata($session, $user);
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function assertCountersInMetadata(DocumentSessionInterface $session, User $user): void
+    {
+        $metadata = $session->advanced()->getMetadataFor($user);
+        $this->assertTrue($metadata->containsKey(DocumentsMetadata::COUNTERS));
+        $this->assertStringContainsString("HasCounters", $metadata->getString(DocumentsMetadata::FLAGS));
+        $this->assertFalse($metadata->isDirty());
+    }
 }

@@ -109,6 +109,34 @@ class CanDetectChangesTest extends RemoteTestBase
         }
     }
 
+    public function testCanDetectChangesOnExistingItemByteArray(): void
+    {
+        $store = $this->getDocumentStore("t10_detect_changes_bytes");
+        try {
+            $session = $store->openSession();
+            try {
+                $doc = new ByteArraySample();
+                $doc->setBytes(array_values(unpack("C*", random_bytes(16))));
+                $session->store($doc);
+                $session->saveChanges();
+                $id = $doc->getId();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $sample = $session->load(ByteArraySample::class, $id);
+                $this->assertFalse($session->advanced()->hasChanged($sample));
+                $this->assertFalse($session->advanced()->hasChanges());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
     private static function registration(): Registration
     {
         $registration = new Registration();

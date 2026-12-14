@@ -325,8 +325,9 @@ class LoadOperation
             $this->session->registerRevisionIncludes($result->getRevisionIncludes());
         }
 
-        if ($this->compareExchangeValuesToInclude != null) {
-            $this->session->getClusterSession()->registerCompareExchangeValues($result->getCompareExchangeValueIncludes());
+        $includingMissingAtomicGuards = $this->session->getTransactionMode()->isClusterWide();
+        if ($this->compareExchangeValuesToInclude != null || $includingMissingAtomicGuards) {
+            $this->session->getClusterSession()->registerCompareExchangeValues($result->getCompareExchangeValueIncludes(), $includingMissingAtomicGuards);
         }
 
         // JsonNode document
