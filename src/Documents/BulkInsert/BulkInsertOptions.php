@@ -4,17 +4,33 @@ namespace RavenDB\Documents\BulkInsert;
 
 class BulkInsertOptions
 {
-    private bool $useCompression = false;
+    private CompressionLevel $compressionLevel = CompressionLevel::Fastest;
     private bool $skipOverwriteIfUnchanged = false;
 
-    public function isUseCompression(): bool
+    public function getCompressionLevel(): CompressionLevel
     {
-        return $this->useCompression;
+        return $this->compressionLevel;
     }
 
+    public function setCompressionLevel(CompressionLevel $compressionLevel): void
+    {
+        $this->compressionLevel = $compressionLevel;
+    }
+
+    /**
+     * @deprecated Use getCompressionLevel()
+     */
+    public function isUseCompression(): bool
+    {
+        return $this->compressionLevel !== CompressionLevel::NoCompression;
+    }
+
+    /**
+     * @deprecated Use setCompressionLevel()
+     */
     public function setUseCompression(bool $useCompression): void
     {
-        $this->useCompression = $useCompression;
+        $this->compressionLevel = $useCompression ? CompressionLevel::Fastest : CompressionLevel::NoCompression;
     }
 
     /**
