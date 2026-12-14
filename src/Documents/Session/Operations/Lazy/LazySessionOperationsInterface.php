@@ -27,7 +27,7 @@ interface LazySessionOperationsInterface
      * @param Closure|null $onEval Action to be executed on evaluation.
      * @return Lazy
      */
-    public function load(?string $className, string|array $ids, ?Closure $onEval = null): Lazy;
+    public function load(?string $className, string|array|null $ids, ?Closure $onEval = null): Lazy;
 
     /**
      * Loads multiple entities that contain common prefix.

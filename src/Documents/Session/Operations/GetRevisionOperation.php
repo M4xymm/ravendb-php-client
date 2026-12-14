@@ -172,6 +172,7 @@ class GetRevisionOperation
         $documentInfo->setEntity($entity);
         $documentInfo->setIgnoreChanges(true);
         $this->session->documentsByEntity->put($entity, $documentInfo);
+        $this->session->onAfterConversionToEntityInvoke($id, $document, $entity);
 
         return $entity;
     }

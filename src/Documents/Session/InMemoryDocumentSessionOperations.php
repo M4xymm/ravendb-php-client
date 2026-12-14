@@ -891,6 +891,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
                 $this->documentsByEntity->put($docInfo->getEntity(), $docInfo);
                 $this->trackedEntities->set($id, $docInfo->getChangeVector());
             }
+            $this->onAfterConversionToEntityInvoke($id, $document, $docInfo->getEntity());
 
             return $docInfo->getEntity();
         }
@@ -907,6 +908,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
                 $this->documentsByEntity->put($docInfo->getEntity(), $docInfo);
                 $this->trackedEntities->set($id, $docInfo->getChangeVector());
             }
+            $this->onAfterConversionToEntityInvoke($id, $document, $docInfo->getEntity());
 
             return $docInfo->getEntity();
         }
@@ -930,6 +932,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
             $this->documentsByEntity->put($entity, $newDocumentInfo);
             $this->trackedEntities->set($id, $changeVector);
         }
+        $this->onAfterConversionToEntityInvoke($id, $document, $entity);
 
         return $entity;
     }
@@ -2696,7 +2699,9 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
      */
     private function deserializeFromTransformer(?string $entityType, ?string $id, array $document, bool $trackEntity)
     {
-        return $this->entityToJson->convertToEntity($entityType, $id, $document, $trackEntity);
+        $entity = $this->entityToJson->convertToEntity($entityType, $id, $document, $trackEntity);
+        $this->onAfterConversionToEntityInvoke($id, $document, $entity);
+        return $entity;
     }
 
 
@@ -2887,6 +2892,8 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
         }
 
         $this->trackedEntities->tryUpdate($documentInfo->getId(), $documentInfo->getChangeVector());
+
+        $this->onAfterConversionToEntityInvoke($documentInfo->getId(), $document, $entity);
     }
 
     protected static function getOperationResult(?string $className, mixed $result): mixed
@@ -2976,6 +2983,19 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
                 $document = $eventArgs->getDocument();
             }
         }
+    }
+
+    public function assertNoIncludesInNonTrackingSession(): void
+    {
+        if (!$this->noTracking) {
+            return;
+        }
+
+        throw new IllegalStateException(
+            "Cannot register includes when NoTracking is enabled. " .
+            "Included documents are not tracked, so subsequent Load operations for that data will still trigger additional server requests. " .
+            "To avoid confusion, 'Include' operations are disallowed when tracking is disabled on the session or query."
+        );
     }
 
     public
