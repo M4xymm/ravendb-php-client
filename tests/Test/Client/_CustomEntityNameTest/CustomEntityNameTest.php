@@ -129,7 +129,10 @@ class CustomEntityNameTest extends RemoteTestBase
                 try {
                     $loadedUser = $session->include("carId")->load(User::class, $user->getId());
                     $this->assertNotNull($loadedUser);
-                    $this->assertTrue($session->advanced()->isLoaded($user->getCarId()), "Included data should be loaded");
+                    $this->assertTrue(
+                        $session->advanced()->isLoaded($user->getCarId()),
+                        "Included data should be loaded"
+                    );
                 } finally {
                     $session->close();
                 }

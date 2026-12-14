@@ -5,6 +5,7 @@ namespace tests\RavenDB\Test\Bugs\_MultiTenancyTest;
 use Closure;
 use RavenDB\Documents\DocumentStore;
 use RavenDB\Documents\DocumentStoreInterface;
+use RavenDB\Documents\Session\DocumentSessionInterface;
 use RavenDB\ServerWide\DatabaseRecord;
 use RavenDB\ServerWide\Operations\CreateDatabaseOperation;
 use RavenDB\ServerWide\Operations\DeleteDatabasesOperation;
@@ -30,7 +31,7 @@ class MultiTenancyTest extends RemoteTestBase
 
             $session = $store->openSession($tenant);
             try {
-                $this->assertNotEmpty($session->query(User::class)->waitForNonStaleResults()->whereEquals("name", "Hello")->toList());
+                $this->assertNotEmpty($this->queryUsersNamedHello($session));
             } finally {
                 $session->close();
             }
@@ -44,7 +45,7 @@ class MultiTenancyTest extends RemoteTestBase
 
             $session = $store->openSession();
             try {
-                $this->assertEmpty($session->query(User::class)->waitForNonStaleResults()->whereEquals("name", "Hello")->toList());
+                $this->assertEmpty($this->queryUsersNamedHello($session));
             } finally {
                 $session->close();
             }
@@ -110,6 +111,11 @@ class MultiTenancyTest extends RemoteTestBase
         } finally {
             $store->close();
         }
+    }
+
+    private function queryUsersNamedHello(DocumentSessionInterface $session): array
+    {
+        return $session->query(User::class)->waitForNonStaleResults()->whereEquals("name", "Hello")->toList();
     }
 
     private function storeUser(DocumentStoreInterface $store, string $database, string $name): string

@@ -20,7 +20,8 @@ class WhatChangedForTest extends RemoteTestBase
 
     protected function customizeStore(DocumentStore &$store): void
     {
-        $store->getConventions()->setPreserveDocumentPropertiesNotFoundOnModel($this->preserveDocumentPropertiesNotFoundOnModel);
+        $store->getConventions()
+            ->setPreserveDocumentPropertiesNotFoundOnModel($this->preserveDocumentPropertiesNotFoundOnModel);
     }
 
     public function testWhatChangedForNewField(): void
