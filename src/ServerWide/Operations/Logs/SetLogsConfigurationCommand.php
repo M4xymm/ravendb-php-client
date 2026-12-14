@@ -2,7 +2,6 @@
 
 namespace RavenDB\ServerWide\Operations\Logs;
 
-use RavenDB\Constants\Headers;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Http\HttpRequest;
 use RavenDB\Http\HttpRequestInterface;
@@ -34,7 +33,6 @@ class SetLogsConfigurationCommand extends VoidRavenCommand
         $options = [
             'headers' => [
                 'Accept' => 'application/json',
-                Headers::CLIENT_VERSION => GetLogsConfigurationCommand::CLIENT_API_VERSION,
             ],
             'json' => $this->getMapper()->normalize($this->parameters)
         ];

@@ -66,7 +66,7 @@ class RequestExecutor implements CleanCloseable
 //     */
 //    public static Consumer<HttpRequestBase> requestPostProcessor = null;
 
-    public const CLIENT_VERSION = "5.4.0";
+    public const CLIENT_VERSION = "7.2.10";
 
 //    private static final ConcurrentMap<String, CloseableHttpClient> globalHttpClientWithCompression = new ConcurrentHashMap<>();
 //    private static final ConcurrentMap<String, CloseableHttpClient> globalHttpClientWithoutCompression = new ConcurrentHashMap<>();
