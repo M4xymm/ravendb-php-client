@@ -13,6 +13,7 @@ class JavaScriptArray
 
     private array $scriptLines = [];
     private ?ObjectMap $parameters = null;
+    private array $operations = [];
 
     public function __construct(int $suffix, ?string $pathToArray)
     {
@@ -32,6 +33,8 @@ class JavaScriptArray
             $values = $values[0];
         }
 
+        $this->operations[] = ['add', $values];
+
         $args = [];
         foreach ($values as $value) {
             $argumentName = $this->getNextArgumentName();
@@ -46,6 +49,8 @@ class JavaScriptArray
 
     public function removeAt(int $index): JavaScriptArray
     {
+        $this->operations[] = ['removeAt', $index];
+
         $argumentName = $this->getNextArgumentName();
 
         $this->scriptLines[] = "this." . $this->pathToArray . ".splice(args." . $argumentName . ", 1);";
@@ -62,6 +67,11 @@ class JavaScriptArray
     public function getScript(): string
     {
         return implode("\r", $this->scriptLines);
+    }
+
+    public function getOperations(): array
+    {
+        return $this->operations;
     }
 
     public function getParameters(): ObjectMap

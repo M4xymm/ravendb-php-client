@@ -6,6 +6,7 @@ use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\Operations\JsonPatchDocument;
 use RavenDB\Documents\Session\InMemoryDocumentSessionOperations;
 use RavenDB\Exceptions\IllegalArgumentException;
+use RavenDB\Extensions\UnitEnumNormalizer;
 
 class JsonPatchCommandData implements CommandDataInterface
 {
@@ -58,7 +59,9 @@ class JsonPatchCommandData implements CommandDataInterface
             'Id' => $this->id,
             'ChangeVector' => null,
             'JsonPatch' => [
-                'Operations' => $this->jsonPatch->serialize($conventions->getEntityMapper()),
+                'Operations' => $this->jsonPatch->serialize($conventions->getEntityMapper(), [
+                    UnitEnumNormalizer::SAVE_ENUMS_AS_INTEGERS => $conventions->isSaveEnumsAsIntegersForPatching(),
+                ]),
             ],
             'ReturnDocument' => $this->returnDocument,
             'Type' => CommandType::JSON_PATCH,
