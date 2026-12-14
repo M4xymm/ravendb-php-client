@@ -76,6 +76,7 @@ class DocumentConventions
     protected array $idPropertyCache = [];                  // @todo: check if this is ok?
     private bool $saveEnumsAsIntegers = false;
     private bool $saveEnumsAsIntegersForPatching = false;
+    private bool $serializeEmptyArraysAsObjects = false;
     private SessionPatchBehavior $sessionPatchBehavior = SessionPatchBehavior::JsonPatch;
     private OperationStatusFetchMode $operationStatusFetchMode = OperationStatusFetchMode::ChangesApi;
     private bool $preserveDocumentPropertiesNotFoundOnModel = true;
@@ -863,6 +864,21 @@ class DocumentConventions
     {
         $this->assertNotFrozen();
         $this->saveEnumsAsIntegersForPatching = $saveEnumsAsIntegersForPatching;
+    }
+
+    /**
+     * Empty PHP arrays in documents, patch values and query parameters are sent as [] by default,
+     * like the C# and Node.js clients. Set to true to send them as {}, as earlier PHP client versions did.
+     */
+    public function isSerializeEmptyArraysAsObjects(): bool
+    {
+        return $this->serializeEmptyArraysAsObjects;
+    }
+
+    public function setSerializeEmptyArraysAsObjects(bool $serializeEmptyArraysAsObjects): void
+    {
+        $this->assertNotFrozen();
+        $this->serializeEmptyArraysAsObjects = $serializeEmptyArraysAsObjects;
     }
 
     public function getSessionPatchBehavior(): SessionPatchBehavior

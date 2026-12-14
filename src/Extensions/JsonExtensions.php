@@ -14,12 +14,16 @@ use Symfony\Component\Serializer\Encoder\JsonEncoder;
 use Symfony\Component\Serializer\Mapping\Factory\ClassMetadataFactory;
 use Symfony\Component\Serializer\Mapping\Loader\AttributeLoader;
 use Symfony\Component\Serializer\NameConverter\MetadataAwareNameConverter;
+use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\ArrayDenormalizer;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Serializer\Normalizer\ObjectNormalizer;
 
 class JsonExtensions
 {
+    public const REQUEST_JSON_ENCODE_OPTIONS =
+        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION;
+
     private static ?EntityMapper $entityMapper = null;
     private static ?EntityMapper $defaultMapper = null;
 
@@ -101,6 +105,62 @@ class JsonExtensions
         return self::createDefaultEntityMapper($normalizers, $encoders);
     }
 
+
+    /**
+     * Request options that send empty arrays as [] (except at $mapPaths), unless the conventions opt out.
+     */
+    public static function emptyArraysAsListsOptions(?DocumentConventions $conventions, array $mapPaths = []): array
+    {
+        return $conventions?->isSerializeEmptyArraysAsObjects() ? [] : ['json_map_paths' => $mapPaths];
+    }
+
+    /**
+     * Without $mapPaths every empty array becomes {}.
+     * With them, empty arrays become [] except at the map paths (dot-separated, "*" matches any key), which become {}.
+     */
+    public static function encodeRequestJson(
+        mixed $json,
+        ?array $mapPaths,
+        int $jsonEncodeOptions = self::REQUEST_JSON_ENCODE_OPTIONS
+    ): string {
+        if ($mapPaths === null) {
+            return self::getDefaultEntityMapper()->serialize($json, 'json', [
+                'empty_array_as_object' => true,
+                'json_encode_options' => $jsonEncodeOptions,
+            ]);
+        }
+
+        $normalized = self::getDefaultEntityMapper()->normalize($json, 'json', [
+            AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS => true
+        ]);
+
+        foreach ($mapPaths as $path) {
+            self::encodeEmptyMapsAsObjects($normalized, explode('.', $path));
+        }
+
+        return json_encode($normalized, $jsonEncodeOptions | JSON_THROW_ON_ERROR);
+    }
+
+    private static function encodeEmptyMapsAsObjects(mixed &$node, array $keys): void
+    {
+        if (empty($keys)) {
+            if ($node === []) {
+                $node = new \stdClass();
+            }
+            return;
+        }
+
+        if (!is_array($node)) {
+            return;
+        }
+
+        $key = array_shift($keys);
+        foreach ($node as $childKey => &$child) {
+            if ($key === '*' || (string)$childKey === $key) {
+                self::encodeEmptyMapsAsObjects($child, $keys);
+            }
+        }
+    }
 
     public static function writeIndexQuery(DocumentConventions $conventions, IndexQuery $query): array
     {

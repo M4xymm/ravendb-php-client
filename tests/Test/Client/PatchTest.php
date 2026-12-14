@@ -5,6 +5,7 @@ namespace tests\RavenDB\Test\Client;
 use RavenDB\Documents\Operations\PatchByQueryOperation;
 use RavenDB\Exceptions\Documents\Patching\JavaScriptException;
 use tests\RavenDB\RemoteTestBase;
+use tests\RavenDB\Infrastructure\Entity\GeekPerson;
 use tests\RavenDB\Infrastructure\Entity\User;
 use RavenDB\Documents\Operations\PatchStatus;
 use RavenDB\Documents\Operations\PatchRequest;
@@ -148,6 +149,41 @@ class PatchTest extends RemoteTestBase
 
             $this->expectException(JavaScriptException::class);
             $op->waitForCompletion();
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanPushToEmptyArrayStoredBySessionAndBulkInsert(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $session = $store->openSession();
+            try {
+                $session->store(new GeekPerson(), "geeks/session");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $bulkInsert = $store->bulkInsert();
+            try {
+                $bulkInsert->store(new GeekPerson(), "geeks/bulk");
+            } finally {
+                $bulkInsert->close();
+            }
+
+            $store->operations()
+                ->sendAsync(new PatchByQueryOperation("from GeekPeople update { this.favoritePrimes.push(7) }"))
+                ->waitForCompletion();
+
+            $session = $store->openSession();
+            try {
+                $this->assertEquals([7], $session->load(GeekPerson::class, "geeks/session")->getFavoritePrimes());
+                $this->assertEquals([7], $session->load(GeekPerson::class, "geeks/bulk")->getFavoritePrimes());
+            } finally {
+                $session->close();
+            }
         } finally {
             $store->close();
         }
