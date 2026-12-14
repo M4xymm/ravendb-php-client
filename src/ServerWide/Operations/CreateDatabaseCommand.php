@@ -67,7 +67,7 @@ class CreateDatabaseCommand extends RavenCommand implements RaftCommandInterface
             ]
         ];
 
-        if ($this->eTag != null) {
+        if ($this->eTag !== null) {
             $options['headers'][HeadersConstants::ETAG] = "\"" . $this->eTag . "\"";
         }
 

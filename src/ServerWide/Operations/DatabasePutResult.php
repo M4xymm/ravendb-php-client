@@ -58,7 +58,7 @@ class DatabasePutResult implements ResultInterface
 
     public function getNodesAddedTo(): StringArray
     {
-        return $$this->nodesAddedTo;
+        return $this->nodesAddedTo;
     }
 
     public function setNodesAddedTo(StringArray $nodesAddedTo): void
