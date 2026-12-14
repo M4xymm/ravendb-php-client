@@ -7,7 +7,7 @@ use RuntimeException;
 
 class TestRunGuard
 {
-    public static string $ENV_RAVEN_LICENSE = "RAVEN_LICENSE";
+    public static string $ENV_RAVEN_LICENSE = "RAVEN_License";
     public static string $SERVER_VERSION = "SERVER_VERSION";
 
     public static int $MAJOR_VERSION = 0;
