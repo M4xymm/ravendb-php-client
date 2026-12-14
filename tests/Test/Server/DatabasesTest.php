@@ -186,7 +186,7 @@ class DatabasesTest extends RemoteTestBase
 
                 throw new Exception('It should throw exception before reaching this code');
             } catch (Throwable $exception) {
-                $this->assertStringContainsString("Can't add node", $exception->getMessage());
+                $this->assertStringContainsString("already exists on all the nodes", $exception->getMessage());
             }
         } finally {
             $store->close();
@@ -461,6 +461,9 @@ class DatabasesTest extends RemoteTestBase
         $addNodeRequest = (new AddDatabaseNodeOperation("db", "B", 1))->getCommand($conventions)->createRequest($node);
         $this->assertSame("PUT", $addNodeRequest->getMethod());
         $this->assertSame('http://node/admin/databases/node?name=db$1&node=B', $addNodeRequest->getUrl());
+
+        $addAnyNodeRequest = (new AddDatabaseNodeOperation("db"))->getCommand($conventions)->createRequest($node);
+        $this->assertSame('http://node/admin/databases/node?name=db', $addAnyNodeRequest->getUrl());
 
         $deleteRequest = (new DeleteDatabasesOperation("db", true, "A", null, 1))->getCommand($conventions)->createRequest($node);
         $this->assertSame("DELETE", $deleteRequest->getMethod());
