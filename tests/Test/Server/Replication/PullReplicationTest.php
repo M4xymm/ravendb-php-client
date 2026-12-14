@@ -134,7 +134,7 @@ class PullReplicationTest extends ReplicationTestBase
 
     public function testCanSetupFilteredReplication(): void
     {
-        $store = $this->getDocumentStore("t12_filtered_hub");
+        $store = $this->getSecuredDocumentStore("t12_filtered_hub");
         try {
             $definition = new PullReplicationDefinition("pull");
             $definition->setWithFiltering(true);
@@ -157,9 +157,9 @@ class PullReplicationTest extends ReplicationTestBase
 
     public function testCanSetupFilteredReplicationTrimmingWhitespaceInSinkPaths(): void
     {
-        $hubStore = $this->getDocumentStore("t12_filtered_trim_hub");
+        $hubStore = $this->getSecuredDocumentStore("t12_filtered_trim_hub");
         try {
-            $sinkStore = $this->getDocumentStore("t12_filtered_trim_sink");
+            $sinkStore = $this->getSecuredDocumentStore("t12_filtered_trim_sink");
             try {
                 $mode = PullReplicationMode::hubToSinkAndSinkToHub();
 

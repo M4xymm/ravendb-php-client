@@ -17,6 +17,7 @@ use RavenDB\Documents\Operations\PatchOperation;
 use RavenDB\Documents\Operations\PatchRequest;
 use RavenDB\Documents\Operations\Replication\ExternalReplication;
 use RavenDB\Documents\Operations\Replication\UpdateExternalReplicationOperation;
+use RavenDB\Documents\Queries\Query;
 use RavenDB\Exceptions\Documents\DocumentConflictException;
 use RavenDB\ServerWide\ConflictSolver;
 use RavenDB\ServerWide\DatabaseRecord;
@@ -49,7 +50,7 @@ class ReplicationConflictsTest extends ReplicationTestBase
         try {
             $session = $store2->openSession();
             try {
-                $exception = $this->assertThrowsConflict(fn() => $session->query(User::class, null, self::USERS_INDEX)->toList());
+                $exception = $this->assertThrowsConflict(fn() => $session->query(User::class, Query::index(self::USERS_INDEX))->toList());
                 $this->assertEquals("foo/bar", $exception->getDocId());
             } finally {
                 $session->close();
@@ -66,7 +67,7 @@ class ReplicationConflictsTest extends ReplicationTestBase
         try {
             $operation = $store2->operations()->sendAsync(new DeleteByQueryOperation("FROM INDEX '" . self::USERS_INDEX . "'"));
 
-            $this->assertThrowsConflict(fn() => $operation->waitForCompletion(15));
+            $this->assertNotNull($this->assertThrowsConflict(fn() => $operation->waitForCompletion(15)));
         } finally {
             $store2->close();
             $store1->close();
@@ -79,7 +80,7 @@ class ReplicationConflictsTest extends ReplicationTestBase
         try {
             $operation = $store2->operations()->sendAsync(new PatchByQueryOperation("FROM INDEX '" . self::USERS_INDEX . "' UPDATE { }"));
 
-            $this->assertThrowsConflict(fn() => $operation->waitForCompletion(15));
+            $this->assertNotNull($this->assertThrowsConflict(fn() => $operation->waitForCompletion(15)));
         } finally {
             $store2->close();
             $store1->close();
