@@ -151,6 +151,7 @@ class RunConversationOperationCommand extends RavenCommand implements RaftComman
         if (empty($this->attachmentsCommands)) {
             return new HttpRequest($this->createUrl($serverNode), HttpRequest::POST, [
                 'json' => $this->createBody(),
+                'json_map_paths' => ['CreationOptions.Parameters', 'OutputOptions'],
                 'headers' => ['Content-Type' => 'application/json'],
             ]);
         }

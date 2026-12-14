@@ -43,6 +43,7 @@ class PutServerWideConnectionStringCommand extends RavenCommand implements RaftC
 
         $options = [
             'json' => $json,
+            'json_map_paths' => ['KafkaConnectionSettings.ConnectionOptions'],
             'headers' => [
                 'Content-Type' => 'application/json'
             ]

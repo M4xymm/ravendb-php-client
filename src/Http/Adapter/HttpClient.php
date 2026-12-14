@@ -15,9 +15,12 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface as SymfonyHttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Component\HttpClient\HttpClient as SymfonyHttpClient;
+use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 
 class HttpClient implements HttpClientInterface
 {
+    private const JSON_ENCODE_OPTIONS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION;
+
     private static ?SymfonyHttpClientInterface $client = null;
 
     private static string $proxy;
@@ -78,15 +81,53 @@ class HttpClient implements HttpClientInterface
                 throw new InvalidArgumentException('Define either the "json" or the "body" option, setting both is not supported.');
             }
 
-            $json = JsonExtensions::getDefaultEntityMapper()->serialize($options['json'], 'json', [
-                "empty_array_as_object" => true,
-                "json_encode_options" => JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION
-            ]);
+            $json = array_key_exists('json_map_paths', $options)
+                ? self::serializeWithEmptyLists($options['json'], $options['json_map_paths'])
+                : JsonExtensions::getDefaultEntityMapper()->serialize($options['json'], 'json', [
+                    "empty_array_as_object" => true,
+                    "json_encode_options" => self::JSON_ENCODE_OPTIONS
+                ]);
 
-            unset($options['json']);
+            unset($options['json'], $options['json_map_paths']);
 
             $options['body'] = $json;
             $options['headers']['Content-type'] = 'application/json; charset=utf8';
+        }
+    }
+
+    // Without "json_map_paths" every empty array goes out as {}, which the server rejects where it expects a list.
+    // With it, empty arrays go out as [] except at the given map paths (dot-separated, "*" matches any key).
+    private static function serializeWithEmptyLists(mixed $json, array $mapPaths): string
+    {
+        $normalized = JsonExtensions::getDefaultEntityMapper()->normalize($json, 'json', [
+            AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS => true
+        ]);
+
+        foreach ($mapPaths as $path) {
+            self::encodeEmptyMapsAsObjects($normalized, explode('.', $path));
+        }
+
+        return json_encode($normalized, self::JSON_ENCODE_OPTIONS | JSON_THROW_ON_ERROR);
+    }
+
+    private static function encodeEmptyMapsAsObjects(mixed &$node, array $keys): void
+    {
+        if (empty($keys)) {
+            if ($node === []) {
+                $node = new \stdClass();
+            }
+            return;
+        }
+
+        if (!is_array($node)) {
+            return;
+        }
+
+        $key = array_shift($keys);
+        foreach ($node as $childKey => &$child) {
+            if ($key === '*' || (string)$childKey === $key) {
+                self::encodeEmptyMapsAsObjects($child, $keys);
+            }
         }
     }
 

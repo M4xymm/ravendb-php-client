@@ -37,6 +37,7 @@ class UpdatePullReplicationAsSinkCommand extends RavenCommand implements RaftCom
     {
         $options = [
             'json' => ['PullReplicationAsSink' => $this->createReplicationJson()],
+            'json_map_paths' => [],
             'headers' => ['Content-Type' => 'application/json'],
         ];
 

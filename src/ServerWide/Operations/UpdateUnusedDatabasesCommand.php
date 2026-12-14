@@ -41,6 +41,7 @@ class UpdateUnusedDatabasesCommand extends VoidRavenCommand implements RaftComma
                 'DatabaseIds' => $this->databaseIds,
                 'Validate' => $this->validate,
             ],
+            'json_map_paths' => [],
             'headers' => [
                 'Content-Type' => 'application/json'
             ]

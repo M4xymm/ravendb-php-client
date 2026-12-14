@@ -43,6 +43,7 @@ class DeleteRevisionsCommand extends RavenCommand
                 'From' => self::formatUtc($this->parameters->getFrom()),
                 'To' => self::formatUtc($this->parameters->getTo()),
             ],
+            'json_map_paths' => [],
             'headers' => [
                 'Content-Type' => 'application/json'
             ]

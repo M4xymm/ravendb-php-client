@@ -53,6 +53,7 @@ class RegisterReplicationHubAccessCommand extends VoidRavenCommand implements Ra
 
         $options = [
             'json' => $this->access->toJson(),
+            'json_map_paths' => [],
             'headers' => ['Content-Type' => 'application/json'],
         ];
 

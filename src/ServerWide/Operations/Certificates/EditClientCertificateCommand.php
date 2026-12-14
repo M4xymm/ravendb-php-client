@@ -90,7 +90,8 @@ class EditClientCertificateCommand extends VoidRavenCommand implements RaftComma
             'headers' => [
                 'Accept' => 'application/json',
             ],
-            'json' => $definition
+            'json' => $definition,
+            'json_map_paths' => ['Permissions'],
         ]);
 
         return $request;

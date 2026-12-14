@@ -413,6 +413,7 @@ class DatabasesTest extends RemoteTestBase
         $store = $this->getDocumentStore();
         try {
             $store->maintenance()->server()->send(new UpdateUnusedDatabasesOperation($store->getDatabase(), ["3y1AzEOT1kS9W5Bt3jQBQA"]));
+            $store->maintenance()->server()->send(new UpdateUnusedDatabasesOperation($store->getDatabase(), []));
 
             $databaseId = $store->maintenance()->send(new GetStatisticsOperation())->getDatabaseId();
 

@@ -41,6 +41,7 @@ class UpdateQueueSinkCommand extends RavenCommand implements RaftCommandInterfac
     {
         $options = [
             'json' => $this->getMapper()->normalize($this->configuration),
+            'json_map_paths' => [],
             'headers' => [
                 'Content-Type' => 'application/json'
             ]

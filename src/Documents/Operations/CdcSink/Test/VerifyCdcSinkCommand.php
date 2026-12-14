@@ -37,6 +37,7 @@ class VerifyCdcSinkCommand extends RavenCommand
     {
         $options = [
             'json' => $this->getMapper()->normalize($this->request),
+            'json_map_paths' => [],
             'headers' => [
                 'Content-Type' => 'application/json'
             ]

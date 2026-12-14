@@ -34,6 +34,7 @@ class EnforceRevisionsConfigurationCommand extends RavenCommand
 
         $options = [
             'json' => $this->getMapper()->normalize($this->parameters),
+            'json_map_paths' => ['ContinuationParameters.StartFromEtags', 'ContinuationParameters.EtagBarriers', 'ContinuationParameters.NodeTags'],
             'headers' => [
                 'Content-Type' => 'application/json'
             ]

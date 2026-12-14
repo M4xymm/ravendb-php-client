@@ -35,6 +35,7 @@ class IndexHasChangedCommand extends RavenCommand
     {
         $options = [
             'json' => $this->definition,
+            'json_map_paths' => ['Fields', 'Configuration', 'AdditionalSources'],
             'headers' => [
                 'Content-Type' => 'application/json'
             ]

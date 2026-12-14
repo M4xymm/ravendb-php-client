@@ -65,6 +65,7 @@ class PutIndexesCommand extends RavenCommand implements RaftCommandInterface
             'json' => [
                 'Indexes' => $this->getMapper()->normalize($this->indexToAdd)
             ],
+            'json_map_paths' => ['Indexes.*.Fields', 'Indexes.*.Configuration', 'Indexes.*.AdditionalSources'],
             'headers' => [
                 'Content-Type' => 'application/json'
             ]

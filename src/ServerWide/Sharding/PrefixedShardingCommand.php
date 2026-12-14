@@ -31,6 +31,7 @@ abstract class PrefixedShardingCommand extends VoidRavenCommand implements RaftC
     {
         $options = [
             'json' => $this->getMapper()->normalize($this->setting),
+            'json_map_paths' => [],
             'headers' => [
                 'Content-Type' => 'application/json'
             ]
