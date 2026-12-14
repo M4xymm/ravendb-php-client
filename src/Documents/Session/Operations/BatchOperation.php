@@ -599,7 +599,7 @@ class BatchOperation
     private static function getIntField(array $json, CommandType $type, ?string $fieldName): int
     {
         $jsonNode = array_key_exists($fieldName, $json) ? $json[$fieldName] : null;
-        if ($jsonNode == null || !is_int($jsonNode)) {
+        if (!is_int($jsonNode)) {
             self::throwMissingField($type, $fieldName);
         }
 

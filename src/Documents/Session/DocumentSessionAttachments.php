@@ -37,7 +37,7 @@ class DocumentSessionAttachments extends DocumentSessionAttachmentsBase implemen
      * @param string|null $name
      * @return CloseableAttachmentResult|AttachmentIteratorResultArray
      */
-    public function get(object|string|array|null $idOrEntityOrAttachments, ?string $name = null): CloseableAttachmentResult|AttachmentIteratorResultArray
+    public function get(object|string|array|null $idOrEntityOrAttachments, ?string $name = null): CloseableAttachmentResult|AttachmentIteratorResultArray|null
     {
         if (is_array($idOrEntityOrAttachments)) {
             $operation = new GetAttachmentsOperation($idOrEntityOrAttachments, AttachmentType::document());
@@ -48,7 +48,7 @@ class DocumentSessionAttachments extends DocumentSessionAttachmentsBase implemen
         return $this->getRange($idOrEntityOrAttachments, $name, null, null);
     }
 
-    public function getRange(object|string|null $idOrEntity, ?string $name, ?int $from, ?int $to): CloseableAttachmentResult
+    public function getRange(object|string|null $idOrEntity, ?string $name, ?int $from, ?int $to): ?CloseableAttachmentResult
     {
         if (is_object($idOrEntity)) {
             $document = $this->session->documentsByEntity->get($idOrEntity);
@@ -67,7 +67,7 @@ class DocumentSessionAttachments extends DocumentSessionAttachmentsBase implemen
         return $this->session->getOperations()->send($operation, $this->sessionInfo);
     }
 
-    public function getRevision(?string $documentId, ?string $name, ?string $changeVector): CloseableAttachmentResult
+    public function getRevision(?string $documentId, ?string $name, ?string $changeVector): ?CloseableAttachmentResult
     {
         $operation = new GetAttachmentOperation($documentId, $name, AttachmentType::revision(), $changeVector);
         $this->session->incrementRequestCount();

@@ -1,0 +1,63 @@
+<?php
+
+namespace tests\RavenDB\Test\Issues;
+
+use RavenDB\Constants\DocumentsMetadata;
+use RavenDB\Documents\Session\BeforeStoreEventArgs;
+use RavenDB\Documents\Session\DocumentSessionInterface;
+use tests\RavenDB\Infrastructure\Entity\User;
+use tests\RavenDB\RemoteTestBase;
+
+class RavenDB_20883Test extends RemoteTestBase
+{
+    public function testNumber_Of_Attachments_Needs_To_Match(): void
+    {
+        $store = $this->getDocumentStore("t8_20883");
+        try {
+            $store->addBeforeStoreListener(function ($sender, BeforeStoreEventArgs $e) {
+                if ($e->getEntity() instanceof User) {
+                    $e->getDocumentMetadata()->put(DocumentsMetadata::COLLECTION, "Users");
+                    $e->getDocumentMetadata()->put("Prop", uniqid());
+                }
+            });
+
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setName("Test");
+                $session->store($user, "users/1");
+                $session->advanced()->attachments()->store($user, "attachment-1", implode(array_map("chr", [1, 2, 3])));
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $user = $session->load(User::class, "users/1");
+                $this->assertAttachmentsInMetadata($session, $user);
+
+                $user->setName("Test 2");
+                $session->saveChanges();
+                $this->assertAttachmentsInMetadata($session, $user);
+
+                $session->advanced()->clear();
+                $user = $session->load(User::class, "users/1");
+                $this->assertAttachmentsInMetadata($session, $user);
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function assertAttachmentsInMetadata(DocumentSessionInterface $session, User $user): void
+    {
+        $metadata = $session->advanced()->getMetadataFor($user);
+        $this->assertTrue($metadata->containsKey(DocumentsMetadata::ATTACHMENTS));
+        $this->assertStringContainsString("HasAttachments", $metadata->getString(DocumentsMetadata::FLAGS));
+        $this->assertFalse($metadata->isDirty());
+        $this->assertCount(1, $session->advanced()->attachments()->getNames($user));
+    }
+}

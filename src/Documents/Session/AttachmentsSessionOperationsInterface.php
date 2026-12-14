@@ -24,7 +24,7 @@ interface AttachmentsSessionOperationsInterface extends AttachmentsSessionOperat
      * @param string|null $name
      * @return CloseableAttachmentResult|AttachmentIteratorResultArray
      */
-    public function get(object|string|array|null $idOrEntityOrAttachments, ?string $name = null): CloseableAttachmentResult|AttachmentIteratorResultArray;
+    public function get(object|string|array|null $idOrEntityOrAttachments, ?string $name = null): CloseableAttachmentResult|AttachmentIteratorResultArray|null;
 
     /**
      * Returns a byte range (both ends inclusive) of the attachment by the document id or entity and attachment name.
@@ -35,7 +35,7 @@ interface AttachmentsSessionOperationsInterface extends AttachmentsSessionOperat
      * @param int|null $to
      * @return CloseableAttachmentResult
      */
-    public function getRange(object|string|null $idOrEntity, ?string $name, ?int $from, ?int $to): CloseableAttachmentResult;
+    public function getRange(object|string|null $idOrEntity, ?string $name, ?int $from, ?int $to): ?CloseableAttachmentResult;
 
     /**
      * Returns the revision attachment by the document id and attachment name.
@@ -45,5 +45,5 @@ interface AttachmentsSessionOperationsInterface extends AttachmentsSessionOperat
      * @param ?string $changeVector Change vector
      * @return CloseableAttachmentResult;
      */
-    public function getRevision(?string $documentId, ?string $name, ?string $changeVector): CloseableAttachmentResult;
+    public function getRevision(?string $documentId, ?string $name, ?string $changeVector): ?CloseableAttachmentResult;
 }

@@ -15,6 +15,7 @@ use RavenDB\Documents\Operations\Attachments\StoreAttachmentParametersInterface;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Extensions\JsonExtensions;
+use RavenDB\Extensions\StringExtensions;
 use RavenDB\Utils\StringUtils;
 use Symfony\Component\Mime\Part\DataPart;
 
@@ -128,12 +129,12 @@ class DocumentSessionAttachmentsBase extends AdvancedSessionExtensionBase
 
     protected function throwEntityNotInSessionOrMissingId(?object $entity): void
     {
-        throw new IllegalArgumentException($entity . " is not associated with the session. Use documentId instead or track the entity in the session.");
+        throw new IllegalArgumentException((StringExtensions::stringFromEntity($entity) ?? get_class($entity)) . " is not associated with the session. Use documentId instead or track the entity in the session.");
     }
 
     protected function throwEntityNotInSession(?object $entity): void
     {
-        throw new IllegalArgumentException($entity . " is not associated with the session. You need to track the entity in the session.");
+        throw new IllegalArgumentException((StringExtensions::stringFromEntity($entity) ?? get_class($entity)) . " is not associated with the session. You need to track the entity in the session.");
     }
 
     public function delete(object|string|null $idOrEntity, ?string $name): void

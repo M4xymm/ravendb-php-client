@@ -27,6 +27,7 @@ class PutAttachmentCommandData implements CommandDataInterface
         if (empty($name)) {
             throw new IllegalArgumentException('Name cannot be null');
         }
+        PutAttachmentCommandHelper::validateStream($stream);
 
         $this->id = $documentId;
         $this->name = $name;
