@@ -25,6 +25,9 @@ class DeleteDatabasesOperation implements ServerOperationInterface
     {
         if (!$databaseNameOrParameters instanceof DeleteDatabaseCommandParameters) {
             if ($shardNumber !== null) {
+                if (empty($fromNode)) {
+                    throw new IllegalArgumentException("Must specify node when deleting a shard.");
+                }
                 $databaseNameOrParameters = ClientShardHelper::toShardName($databaseNameOrParameters, $shardNumber);
             }
             $this->initWithDatabaseName($databaseNameOrParameters, $hardDelete, $fromNode, $timeToWaitForConfirmation);

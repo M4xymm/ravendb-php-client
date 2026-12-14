@@ -448,6 +448,13 @@ class DatabasesTest extends RemoteTestBase
             $this->assertSame("Must specify node when deleting a shard.", $e->getMessage());
         }
 
+        try {
+            new DeleteDatabasesOperation("db", true, '', null, 1);
+            $this->fail("Expected deleting a shard without a node to be rejected");
+        } catch (IllegalArgumentException $e) {
+            $this->assertSame("Must specify node when deleting a shard.", $e->getMessage());
+        }
+
         $record = new DatabaseRecord("db");
         $record->setTopology($topology);
         $updateRequest = (new UpdateDatabaseOperation($record, 5))->getCommand($conventions)->createRequest($node);
