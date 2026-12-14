@@ -1047,7 +1047,10 @@ class DocumentSession extends InMemoryDocumentSessionOperations implements
 
     private function canSendAsJsonPatch(mixed $value): bool
     {
-        return $value === null || is_scalar($value) || $value instanceof DateTimeInterface || $value instanceof UnitEnum;
+        return $value === null
+            || is_scalar($value)
+            || $value instanceof DateTimeInterface
+            || $value instanceof UnitEnum;
     }
 
     private function canSendArrayOperationsAsJsonPatch(array $operations): bool
@@ -1067,7 +1070,8 @@ class DocumentSession extends InMemoryDocumentSessionOperations implements
     private function canSendMapOperationsAsJsonPatch(array $operations): bool
     {
         foreach ($operations as $operation) {
-            if (trim((string)$operation[1]) === '' || ($operation[0] === 'put' && !$this->canSendAsJsonPatch($operation[2]))) {
+            $isBlankKey = trim((string)$operation[1]) === '';
+            if ($isBlankKey || ($operation[0] === 'put' && !$this->canSendAsJsonPatch($operation[2]))) {
                 return false;
             }
         }

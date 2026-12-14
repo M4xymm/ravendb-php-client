@@ -14,6 +14,7 @@ use RavenDB\Documents\Operations\PatchCommand;
 use RavenDB\Documents\Operations\PatchResult;
 use RavenDB\Documents\Queries\IndexQuery;
 use RavenDB\Documents\Session\QueryStatistics;
+use Ramsey\Uuid\Uuid;
 use RavenDB\Parameters;
 use RavenDB\Type\Duration;
 use RavenDB\Type\StringSet;
@@ -222,13 +223,17 @@ class PatchTest extends RemoteTestBase
             $this->putDocument($store, "posts/2", ["Title" => "Post 2", "AttachmentIds" => ["id1", "id2"]]);
 
             $store->operations()->send(new PatchOperation("posts/2", null,
-                $this->patchRequest("this.AttachmentIds = this.AttachmentIds.filter(function (t) { return t != args.tagToRemove })",
-                    ["tagToRemove" => "id2"])));
+                $this->patchRequest(
+                    "this.AttachmentIds = this.AttachmentIds.filter(function (t) { return t != args.tagToRemove })",
+                    ["tagToRemove" => "id2"]
+                )));
 
             $this->assertEquals(["id1"], $this->getDocument($store, "posts/2")["AttachmentIds"]);
 
             $store->operations()->send(new PatchOperation("posts/1", null,
-                PatchRequest::forScript("this.Comments = this.Comments.filter(function (c) { return c.Title !== 'comment 1' });")));
+                PatchRequest::forScript(
+                    "this.Comments = this.Comments.filter(function (c) { return c.Title !== 'comment 1' });"
+                )));
 
             $this->assertCount(0, $this->getDocument($store, "posts/1")["Comments"]);
 
@@ -305,7 +310,7 @@ class PatchTest extends RemoteTestBase
 
             $postId = $result->getDebug()["Info"][0];
             $this->assertEquals($postId, $this->loadPostTitle($store, "posts/1"));
-            $this->assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $postId);
+            $this->assertTrue(Uuid::isValid($postId));
         } finally {
             $store->close();
         }
@@ -403,7 +408,9 @@ class PatchTest extends RemoteTestBase
             $this->waitForIndexing($store);
 
             $store->operations()
-                ->sendAsync(new PatchByQueryOperation(new IndexQuery("FROM INDEX 'MyIndex' UPDATE { this.NewName = 'NewValue'; } ")))
+                ->sendAsync(new PatchByQueryOperation(
+                    new IndexQuery("FROM INDEX 'MyIndex' UPDATE { this.NewName = 'NewValue'; } ")
+                ))
                 ->waitForCompletion(Duration::ofSeconds(15));
 
             $this->assertEquals("NewValue", $this->getDocument($store, "items/1")["NewName"]);
@@ -486,8 +493,8 @@ class PatchTest extends RemoteTestBase
             $this->waitForIndexing($store, null, Duration::ofMinutes(5));
 
             $store->operations()
-                ->sendAsync(new PatchByQueryOperation(new IndexQuery(
-                    "FROM INDEX '" . $stats->getIndexName() . "' UPDATE { this.addressId = this.name + ' ' + this.lastName; }")))
+                ->sendAsync(new PatchByQueryOperation(new IndexQuery("FROM INDEX '" . $stats->getIndexName() . "'"
+                    . " UPDATE { this.addressId = this.name + ' ' + this.lastName; }")))
                 ->waitForCompletion(Duration::ofSeconds(60));
 
             $session = $store->openSession();
@@ -549,7 +556,12 @@ class PatchTest extends RemoteTestBase
         return $request;
     }
 
-    private function putDocument(DocumentStoreInterface $store, string $id, array $document, ?string $collection = null): void
+    private function putDocument(
+        DocumentStoreInterface $store,
+        string $id,
+        array $document,
+        ?string $collection = null
+    ): void
     {
         if ($collection !== null) {
             $document["@metadata"] = ["@collection" => $collection];

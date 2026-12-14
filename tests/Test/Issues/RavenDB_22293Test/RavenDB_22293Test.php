@@ -861,7 +861,11 @@ class RavenDB_22293Test extends RemoteTestBase
         }
     }
 
-    private function assertDeferredCommand(DocumentSessionInterface $session, CommandType $type, bool $exists = true): void
+    private function assertDeferredCommand(
+        DocumentSessionInterface $session,
+        CommandType $type,
+        bool $exists = true
+    ): void
     {
         /** @var InMemoryDocumentSessionOperations $session */
         $this->assertEquals($exists, $session->deferredCommandsMap->hasKeyWith(self::ID, $type, null));
