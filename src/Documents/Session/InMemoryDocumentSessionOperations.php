@@ -1700,6 +1700,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
         $replicationOptions->setWaitForReplicas(true);
         $replicationOptions->setNumberOfReplicasToWaitFor(1);
         $replicationOptions->setWaitForReplicasTimeout($this->getConventions()->getWaitForReplicationAfterSaveChangesTimeout());
+        $replicationOptions->setThrowOnTimeoutInWaitForReplicas(true);
 
         if ($options) {
             $options(new ReplicationWaitOptsBuilder($replicationOptions));

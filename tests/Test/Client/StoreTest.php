@@ -165,6 +165,21 @@ class StoreTest extends RemoteTestBase
             } finally {
                 $session->close();
             }
+
+            $session = $store->openSession();
+            try {
+                $session->advanced()->waitForReplicationAfterSaveChanges();
+
+                $user = new User();
+                $user->setName("RavenDB");
+                $session->store($user, "users/1");
+
+                $url = (new BatchOperation($session))->createRequest()->createUrl($session->getCurrentSessionNode());
+
+                $this->assertStringContainsString("waitForReplicasTimeout=00:00:15&throwOnTimeoutInWaitForReplicas=true&numberOfReplicasToWaitFor=1", $url);
+            } finally {
+                $session->close();
+            }
         } finally {
             $store->close();
         }

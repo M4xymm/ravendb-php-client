@@ -10,7 +10,7 @@ class ReplicationBatchOptions
     private int $numberOfReplicasToWaitFor = 0;
     private Duration $waitForReplicasTimeout;
     private bool $majority = false;
-    private bool $throwOnTimeoutInWaitForReplicas = true;
+    private bool $throwOnTimeoutInWaitForReplicas = false;
 
     public function __construct()
     {
