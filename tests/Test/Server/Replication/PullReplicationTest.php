@@ -7,8 +7,16 @@ use RavenDB\Documents\Operations\GetOngoingTaskInfoOperation;
 use RavenDB\Documents\Operations\OngoingTasks\GetPullReplicationHubTasksInfoOperation;
 use RavenDB\Documents\Operations\OngoingTasks\OngoingTaskPullReplicationAsSink;
 use RavenDB\Documents\Operations\OngoingTasks\OngoingTaskType;
+use RavenDB\Documents\Operations\ConnectionStrings\PutConnectionStringOperation;
+use RavenDB\Documents\Operations\Etl\RavenConnectionString;
+use RavenDB\Documents\Operations\Replication\GetReplicationHubAccessOperation;
 use RavenDB\Documents\Operations\Replication\PullReplicationAsSink;
+use RavenDB\Documents\Operations\Replication\PullReplicationDefinition;
+use RavenDB\Documents\Operations\Replication\PullReplicationMode;
 use RavenDB\Documents\Operations\Replication\PutPullReplicationAsHubOperation;
+use RavenDB\Documents\Operations\Replication\RegisterReplicationHubAccessOperation;
+use RavenDB\Documents\Operations\Replication\ReplicationHubAccess;
+use RavenDB\Documents\Operations\Replication\UpdatePullReplicationAsSinkOperation;
 use RavenDB\Exceptions\RavenException;
 use RavenDB\ServerWide\Operations\ModifyOngoingTaskResult;
 use tests\RavenDB\Infrastructure\Entity\User;
@@ -122,6 +130,85 @@ class PullReplicationTest extends ReplicationTestBase
         } finally {
             $source->close();
         }
+    }
+
+    public function testCanSetupFilteredReplication(): void
+    {
+        $store = $this->getDocumentStore("t12_filtered_hub");
+        try {
+            $definition = new PullReplicationDefinition("pull");
+            $definition->setWithFiltering(true);
+            $this->sendOrSkipWithoutLicense(fn() => $store->maintenance()->send(new PutPullReplicationAsHubOperation($definition)));
+
+            $access = new ReplicationHubAccess();
+            $access->setName("Arava");
+            $access->setCertificateBase64(self::clientCertificate()["certificateBase64"]);
+            $access->setAllowedHubToSinkPaths(["users/ayende", "users/ayende/*"]);
+            $store->maintenance()->send(new RegisterReplicationHubAccessOperation("pull", $access));
+
+            $accesses = $store->maintenance()->send(new GetReplicationHubAccessOperation("pull"));
+            $this->assertCount(1, $accesses);
+            $this->assertEquals("Arava", $accesses[0]->getName());
+            $this->assertEquals(["users/ayende", "users/ayende/*"], $accesses[0]->getAllowedHubToSinkPaths());
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanSetupFilteredReplicationTrimmingWhitespaceInSinkPaths(): void
+    {
+        $hubStore = $this->getDocumentStore("t12_filtered_trim_hub");
+        try {
+            $sinkStore = $this->getDocumentStore("t12_filtered_trim_sink");
+            try {
+                $mode = PullReplicationMode::hubToSinkAndSinkToHub();
+
+                $definition = new PullReplicationDefinition("pull");
+                $definition->setMode($mode);
+                $definition->setWithFiltering(true);
+                $this->sendOrSkipWithoutLicense(fn() => $hubStore->maintenance()->send(new PutPullReplicationAsHubOperation($definition)));
+
+                $connectionString = new RavenConnectionString();
+                $connectionString->setName("HubConStr");
+                $connectionString->setDatabase($hubStore->getDatabase());
+                $connectionString->setTopologyDiscoveryUrls($hubStore->getUrls());
+                $sinkStore->maintenance()->send(new PutConnectionStringOperation($connectionString));
+
+                $sink = new PullReplicationAsSink();
+                $sink->setConnectionStringName("HubConStr");
+                $sink->setCertificateWithPrivateKey(self::clientCertificate()["pfxBase64"]);
+                $sink->setHubName("pull");
+                $sink->setMode($mode);
+                $sink->setAllowedHubToSinkPaths([" issues/ABCD/* ", "   "]);
+                $sink->setAllowedSinkToHubPaths([" DeliveryApprovals/* ", "\t"]);
+
+                $result = $sinkStore->maintenance()->send(new UpdatePullReplicationAsSinkOperation($sink));
+
+                /** @var OngoingTaskPullReplicationAsSink $sinkTask */
+                $sinkTask = $sinkStore->maintenance()->send(new GetOngoingTaskInfoOperation($result->getTaskId(), OngoingTaskType::pullReplicationAsSink()));
+
+                $this->assertEquals(["issues/ABCD/*"], $sinkTask->getAllowedHubToSinkPaths()->getArrayCopy());
+                $this->assertEquals(["DeliveryApprovals/*"], $sinkTask->getAllowedSinkToHubPaths()->getArrayCopy());
+            } finally {
+                $sinkStore->close();
+            }
+        } finally {
+            $hubStore->close();
+        }
+    }
+
+    private static function clientCertificate(): array
+    {
+        $pem = file_get_contents(getenv("RAVENDB_TEST_CLIENT_CERT_PATH"));
+        $certificate = openssl_x509_read($pem);
+
+        openssl_x509_export($certificate, $certificatePem);
+        openssl_pkcs12_export($certificate, $pfx, openssl_pkey_get_private($pem), "");
+
+        return [
+            "certificateBase64" => preg_replace('/-----[A-Z ]+-----|\s/', '', $certificatePem),
+            "pfxBase64" => base64_encode($pfx),
+        ];
     }
 
     private function storeUser(DocumentStoreInterface $store, string $id): void

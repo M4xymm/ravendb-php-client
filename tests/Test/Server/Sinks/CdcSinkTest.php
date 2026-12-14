@@ -32,9 +32,12 @@ use RavenDB\Documents\Operations\ConnectionStrings\PutConnectionStringOperation;
 use RavenDB\Documents\Operations\Etl\Sql\SqlConnectionString;
 use RavenDB\Documents\Operations\GetOngoingTaskInfoOperation;
 use RavenDB\Documents\Operations\OngoingTasks\OngoingTaskCdcSink;
+use RavenDB\Documents\Operations\OngoingTasks\DeleteOngoingTaskOperation;
 use RavenDB\Documents\Operations\OngoingTasks\OngoingTaskType;
+use RavenDB\Documents\Operations\OngoingTasks\ToggleOngoingTaskStateOperation;
 use RavenDB\Exceptions\RavenException;
 use RavenDB\Extensions\JsonExtensions;
+use RavenDB\ServerWide\GetDatabaseRecordOperation;
 use tests\RavenDB\Infrastructure\TestRunGuard;
 use tests\RavenDB\RemoteTestBase;
 
@@ -239,6 +242,169 @@ class CdcSinkTest extends RemoteTestBase
         } finally {
             $store->close();
         }
+    }
+
+    public function testCanAddCdcSink(): void
+    {
+        $store = $this->getCdcCrudStore("t12_cdc_add");
+        try {
+            $putResult = $store->maintenance()->send(new PutConnectionStringOperation(self::crudSqlConnectionString()));
+            $this->assertNotNull($putResult->getRaftCommandIndex());
+
+            /** @var AddCdcSinkOperationResult $addResult */
+            $addResult = $store->maintenance()->send(new AddCdcSinkOperation(self::crudConfiguration("test-cdc")));
+
+            $this->assertNotNull($addResult);
+            $this->assertGreaterThan(0, $addResult->getTaskId());
+
+            $cdcSinks = $this->getCdcSinks($store);
+            $this->assertCount(1, $cdcSinks);
+            $this->assertEquals("test-cdc", $cdcSinks[0]["Name"]);
+            $this->assertEquals("test-sql", $cdcSinks[0]["ConnectionStringName"]);
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanUpdateCdcSink(): void
+    {
+        $store = $this->getCdcCrudStore("t12_cdc_update");
+        try {
+            $store->maintenance()->send(new PutConnectionStringOperation(self::crudSqlConnectionString()));
+
+            $configuration = self::crudConfiguration("test-cdc");
+            /** @var AddCdcSinkOperationResult $addResult */
+            $addResult = $store->maintenance()->send(new AddCdcSinkOperation($configuration));
+
+            $configuration->setTaskId($addResult->getTaskId());
+            $configuration->getTables()[0]->setSourceTableName("updated_orders");
+
+            $updateResult = $store->maintenance()->send(new UpdateCdcSinkOperation($addResult->getTaskId(), $configuration));
+            $this->assertNotNull($updateResult);
+
+            $cdcSinks = $this->getCdcSinks($store);
+            $this->assertCount(1, $cdcSinks);
+            $this->assertEquals("updated_orders", $cdcSinks[0]["Tables"][0]["SourceTableName"]);
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanDeleteCdcSink(): void
+    {
+        $store = $this->getCdcCrudStore("t12_cdc_delete");
+        try {
+            $store->maintenance()->send(new PutConnectionStringOperation(self::crudSqlConnectionString()));
+
+            /** @var AddCdcSinkOperationResult $addResult */
+            $addResult = $store->maintenance()->send(new AddCdcSinkOperation(self::crudConfiguration("test-cdc")));
+
+            $store->maintenance()->send(new DeleteOngoingTaskOperation($addResult->getTaskId(), OngoingTaskType::cdcSink()));
+
+            $this->assertCount(0, $this->getCdcSinks($store));
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanGetCdcSinkTaskInfo(): void
+    {
+        $store = $this->getCdcCrudStore("t12_cdc_task_info");
+        try {
+            $store->maintenance()->send(new PutConnectionStringOperation(self::crudSqlConnectionString()));
+
+            $configuration = self::crudConfiguration("test-cdc");
+            $configuration->setDisabled(true);
+            $store->maintenance()->send(new AddCdcSinkOperation($configuration));
+
+            /** @var OngoingTaskCdcSink $taskInfo */
+            $taskInfo = $store->maintenance()->send(new GetOngoingTaskInfoOperation("test-cdc", OngoingTaskType::cdcSink()));
+
+            $this->assertNotNull($taskInfo);
+            $this->assertNull($taskInfo->getError());
+            $this->assertTrue($taskInfo->getTaskState()->isDisabled());
+            $this->assertTrue($taskInfo->getConfiguration()->isDisabled());
+            $this->assertEquals("test-sql", $taskInfo->getConnectionStringName());
+
+            $this->assertNull($store->maintenance()->send(new GetOngoingTaskInfoOperation("non-existing", OngoingTaskType::cdcSink())));
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanToggleCdcSinkState(): void
+    {
+        $store = $this->getCdcCrudStore("t12_cdc_toggle");
+        try {
+            $store->maintenance()->send(new PutConnectionStringOperation(self::crudSqlConnectionString()));
+
+            /** @var AddCdcSinkOperationResult $addResult */
+            $addResult = $store->maintenance()->send(new AddCdcSinkOperation(self::crudConfiguration("test-cdc")));
+
+            $store->maintenance()->send(new ToggleOngoingTaskStateOperation($addResult->getTaskId(), OngoingTaskType::cdcSink(), true));
+            $this->assertTrue($this->getCdcSinks($store)[0]["Disabled"]);
+
+            $store->maintenance()->send(new ToggleOngoingTaskStateOperation($addResult->getTaskId(), OngoingTaskType::cdcSink(), false));
+            $this->assertFalse($this->getCdcSinks($store)[0]["Disabled"]);
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanAddMultipleCdcSinks(): void
+    {
+        $store = $this->getCdcCrudStore("t12_cdc_multiple");
+        try {
+            $store->maintenance()->send(new PutConnectionStringOperation(self::crudSqlConnectionString()));
+
+            $store->maintenance()->send(new AddCdcSinkOperation(self::crudConfiguration("cdc-sink-1")));
+            $store->maintenance()->send(new AddCdcSinkOperation(self::crudConfiguration("cdc-sink-2")));
+
+            $cdcSinks = $this->getCdcSinks($store);
+            $this->assertCount(2, $cdcSinks);
+
+            $names = array_column($cdcSinks, "Name");
+            $this->assertContains("cdc-sink-1", $names);
+            $this->assertContains("cdc-sink-2", $names);
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function getCdcCrudStore(string $database): DocumentStoreInterface
+    {
+        if (!TestRunGuard::isServerVersionAtLeast(7, 2)) {
+            $this->markTestSkipped("CDC sink requires RavenDB 7.2 or later");
+        }
+        TestRunGuard::disableTestIfLicenseNotAvailable($this);
+
+        return $this->getDocumentStore($database);
+    }
+
+    private function getCdcSinks(DocumentStoreInterface $store): array
+    {
+        return $store->maintenance()->server()->send(new GetDatabaseRecordOperation($store->getDatabase()))->getCdcSinks();
+    }
+
+    private static function crudSqlConnectionString(): SqlConnectionString
+    {
+        $connectionString = new SqlConnectionString();
+        $connectionString->setName("test-sql");
+        $connectionString->setFactoryName("Microsoft.Data.SqlClient");
+        $connectionString->setConnectionString("Server=localhost;Database=TestDb;User Id=sa;Password=pass;");
+
+        return $connectionString;
+    }
+
+    private static function crudConfiguration(string $name): CdcSinkConfiguration
+    {
+        $configuration = self::configuration([
+            self::table("Orders", "orders", ["order_id"], [self::column("order_id", "OrderId"), self::column("customer_id", "CustomerId")]),
+        ]);
+        $configuration->setName($name);
+        $configuration->setConnectionStringName("test-sql");
+
+        return $configuration;
     }
 
     private function putSqlConnectionString(DocumentStoreInterface $store): void
