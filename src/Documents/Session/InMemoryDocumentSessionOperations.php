@@ -1995,7 +1995,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
         }
     }
 
-    public function registerIncludes(array $includes): void
+    public function registerIncludes(array $includes, bool $registerMissingIds = false): void
     {
         if ($this->noTracking) {
             return;
@@ -2005,7 +2005,14 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
             return;
         }
 
-        foreach ($includes as $item) {
+        foreach ($includes as $id => $item) {
+            if (!is_array($item)) {
+                if ($registerMissingIds) {
+                    $this->registerMissing((string)$id);
+                }
+                continue;
+            }
+
             $newDocumentInfo = DocumentInfo::getNewDocumentInfo($item);
             if (JsonExtensions::tryGetConflict($newDocumentInfo->getMetadata())) {
                 continue;

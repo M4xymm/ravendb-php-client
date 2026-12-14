@@ -625,7 +625,7 @@ class SubscriptionWorker
     {
         if ($ex instanceof SubscriptionDoesNotBelongToNodeException) {
             if ($ex->getAppropriateNode() === null) {
-                $this->assertLastConnectionFailure();
+                $this->assertLastConnectionFailure($ex);
                 return [true, null];
             }
 
@@ -641,7 +641,7 @@ class SubscriptionWorker
         }
 
         if ($ex instanceof DatabaseDisabledException || $ex instanceof AllTopologyNodesDownException) {
-            $this->assertLastConnectionFailure();
+            $this->assertLastConnectionFailure($ex);
             return [true, $this->redirectNode];
         }
 
@@ -680,7 +680,7 @@ class SubscriptionWorker
         foreach ($this->onUnexpectedSubscriptionError as $handler) {
             $handler($ex);
         }
-        $this->assertLastConnectionFailure();
+        $this->assertLastConnectionFailure($ex);
         return [true, $this->redirectNode];
     }
 
@@ -697,7 +697,7 @@ class SubscriptionWorker
             || ($ex->getPrevious() !== null && !$ex->getPrevious() instanceof RavenException);
     }
 
-    private function assertLastConnectionFailure(): void
+    private function assertLastConnectionFailure(Throwable $lastException): void
     {
         $now = new DateTimeImmutable();
         if ($this->lastConnectionFailure === null) {
@@ -708,7 +708,8 @@ class SubscriptionWorker
         $failingForMillis = ($now->format('U.u') - $this->lastConnectionFailure->format('U.u')) * 1000;
         if ($failingForMillis > $this->options->getMaxErroneousPeriod()->toMillis()) {
             throw new SubscriptionInvalidStateException(
-                "Subscription connection was in invalid state for more than " . $this->options->getMaxErroneousPeriod()->format() . " and therefore will be terminated"
+                "Subscription connection was in invalid state for more than " . $this->options->getMaxErroneousPeriod()->format() . " and therefore will be terminated",
+                $lastException
             );
         }
     }
