@@ -186,6 +186,33 @@ class StoreTest extends RemoteTestBase
         }
     }
 
+    public function testShouldNotThrowOnWriteAssurance(): void
+    {
+        $store = $this->getDocumentStore("t12_write_assurance");
+        try {
+            $session = $store->openSession();
+            try {
+                $session->advanced()->waitForReplicationAfterSaveChanges(function (ReplicationWaitOptsBuilder $builder) {
+                    $builder->numberOfReplicas(13)->withTimeout(Duration::ofMillis(1))->throwOnTimeout(false);
+                });
+
+                $session->store(new User(), "users/1");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $this->assertNotNull($session->load(User::class, "users/1"));
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
     public function testRefreshManyEntitiesInOneRequest(): void
     {
         $store = $this->getDocumentStore();

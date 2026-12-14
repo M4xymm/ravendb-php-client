@@ -18,6 +18,7 @@ use RavenDB\Documents\Operations\Etl\ElasticSearch\ElasticSearchConnectionString
 use RavenDB\Documents\Operations\Etl\Olap\OlapConnectionString;
 use RavenDB\Documents\Operations\Etl\Queue\AmazonSqsConnectionSettings;
 use RavenDB\Documents\Operations\Etl\Queue\AmazonSqsCredentials;
+use RavenDB\Documents\Operations\Etl\Queue\AzureQueueStorageConnectionSettings;
 use RavenDB\Documents\Operations\Etl\Queue\AzureServiceBusConnectionSettings;
 use RavenDB\Documents\Operations\Etl\Queue\AzureServiceBusPasswordless;
 use RavenDB\Documents\Operations\Etl\Queue\QueueBrokerType;
@@ -25,6 +26,7 @@ use RavenDB\Documents\Operations\Etl\Queue\QueueConnectionString;
 use RavenDB\Documents\Operations\Etl\RavenConnectionString;
 use RavenDB\Documents\Operations\Etl\Snowflake\SnowflakeConnectionString;
 use RavenDB\Documents\Operations\Etl\Sql\SqlConnectionString;
+use RavenDB\Exceptions\BadRequestException;
 use tests\RavenDB\Infrastructure\TestRunGuard;
 use tests\RavenDB\RemoteTestBase;
 
@@ -211,6 +213,79 @@ class ConnectionStringTest extends RemoteTestBase
         } finally {
             $store->close();
         }
+    }
+
+    public function testInvalidHttpAzureQueueStorageConnectionStringWithoutQueueEndpointFailsValidation(): void
+    {
+        $this->assertAzureQueueStorageConnectionStringRejected(
+            "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;"
+        );
+    }
+
+    public function testMalformedAzureQueueStorageConnectionStringFailsValidation(): void
+    {
+        $this->assertAzureQueueStorageConnectionStringRejected("not-a-valid-connection-string");
+    }
+
+    public function testValidHttpAzureQueueStorageConnectionStringPassesValidation(): void
+    {
+        $this->assertAzureQueueStorageConnectionStringAccepted(
+            "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;QueueEndpoint=http://127.0.0.1:10001/devstoreaccount1;"
+        );
+    }
+
+    public function testValidHttpsAzureQueueStorageConnectionStringPassesValidation(): void
+    {
+        $this->assertAzureQueueStorageConnectionStringAccepted(
+            "DefaultEndpointsProtocol=https;AccountName=myexamplestorage;AccountKey=myaccountkey;EndpointSuffix=core.windows.net"
+        );
+    }
+
+    private function assertAzureQueueStorageConnectionStringRejected(string $connectionString): void
+    {
+        $store = $this->getAzureQueueStorageStore("t12_azure_queue_invalid");
+        try {
+            $store->maintenance()->send(new PutConnectionStringOperation($this->azureQueueStorageConnectionString($connectionString)));
+            $this->fail("Expected the Azure Queue Storage connection string to be rejected");
+        } catch (BadRequestException $exception) {
+            $this->assertStringContainsString("AzureQueueStorageConnectionSettings has no valid setting", $exception->getMessage());
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function assertAzureQueueStorageConnectionStringAccepted(string $connectionString): void
+    {
+        $store = $this->getAzureQueueStorageStore("t12_azure_queue_valid");
+        try {
+            /** @var PutConnectionStringResult $result */
+            $result = $store->maintenance()->send(new PutConnectionStringOperation($this->azureQueueStorageConnectionString($connectionString)));
+            $this->assertNotNull($result->getRaftCommandIndex());
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function getAzureQueueStorageStore(string $database): DocumentStoreInterface
+    {
+        if (!TestRunGuard::isServerVersionAtLeast(7, 2)) {
+            $this->markTestSkipped("Azure Queue Storage connection string validation requires RavenDB 7.2 or later");
+        }
+
+        return $this->getDocumentStore($database);
+    }
+
+    private function azureQueueStorageConnectionString(string $connectionString): QueueConnectionString
+    {
+        $settings = new AzureQueueStorageConnectionSettings();
+        $settings->setConnectionString($connectionString);
+
+        $queueConnectionString = new QueueConnectionString();
+        $queueConnectionString->setName("AzureQueueStorage");
+        $queueConnectionString->setBrokerType(QueueBrokerType::azureQueueStorage());
+        $queueConnectionString->setAzureQueueStorageConnectionSettings($settings);
+
+        return $queueConnectionString;
     }
 
     private function putConnectionStrings(DocumentStoreInterface $store, ...$connectionStrings): void

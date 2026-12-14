@@ -15,6 +15,7 @@ use RavenDB\Documents\Operations\Etl\UpdateEtlOperation;
 use RavenDB\Documents\Operations\GetOngoingTaskInfoOperation;
 use RavenDB\Documents\Operations\OngoingTasks\OngoingTaskState;
 use RavenDB\Documents\Operations\OngoingTasks\OngoingTaskType;
+use RavenDB\Exceptions\RavenException;
 use tests\RavenDB\Infrastructure\TestRunGuard;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\ReplicationTestBase;
@@ -217,6 +218,49 @@ class SqlTest extends ReplicationTestBase
         } finally {
             $src->close();
         }
+    }
+
+    public function testErrorIfScriptDoesNotContainAnyLoadToMethodAndUsesLegacyReplicateTo(): void
+    {
+        $store = $this->getDocumentStore("t12_sql_etl_replicate_to");
+        try {
+            $this->createConnectionString($store);
+
+            $transformation = new Transformation();
+            $transformation->setName("test");
+            $transformation->setCollections(["Users"]);
+            $transformation->setScript("this.Name = 'aaa'; replicateToUsers(this);");
+
+            $configuration = new SqlEtlConfiguration();
+            $configuration->setName("test");
+            $configuration->setConnectionStringName("toDst");
+            $configuration->setTransforms([$transformation]);
+            $configuration->setSqlTables([self::sqlTable("Orders", "Id"), self::sqlTable("OrderLines", "OrderId")]);
+
+            try {
+                $store->maintenance()->send(new AddEtlOperation($configuration));
+                $this->fail("Expected AddEtlOperation to fail");
+            } catch (RavenException $exception) {
+                $this->assertStringContainsString(
+                    "Found `replicateTo<TableName>()` method in 'test' script which is not supported. " .
+                    "If you are using the SQL replication script from RavenDB 3.x version then please use `loadTo<TableName>()` instead.",
+                    $exception->getMessage()
+                );
+                $this->assertStringContainsString("No `loadTo<TableName>()` method call found in 'test' script", $exception->getMessage());
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    private static function sqlTable(string $tableName, string $documentIdColumn): SqlEtlTable
+    {
+        $table = new SqlEtlTable();
+        $table->setTableName($tableName);
+        $table->setDocumentIdColumn($documentIdColumn);
+        $table->setInsertOnlyMode(false);
+
+        return $table;
     }
 
     private function createConnectionString(DocumentStoreInterface $src): PutConnectionStringResult
