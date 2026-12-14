@@ -4,6 +4,7 @@ namespace tests\RavenDB\Test\Issues;
 
 use RavenDB\Documents\DocumentStore;
 use RavenDB\Documents\Subscriptions\SubscriptionBatch;
+use RavenDB\Documents\Subscriptions\SubscriptionOpeningStrategy;
 use RavenDB\Documents\Subscriptions\SubscriptionWorker;
 use RavenDB\Documents\Subscriptions\SubscriptionWorkerOptions;
 use RavenDB\Documents\Subscriptions\SubscriptionWorkerStatus;
@@ -14,7 +15,8 @@ use tests\RavenDB\Infrastructure\Entity\Company;
 use tests\RavenDB\RemoteTestBase;
 
 // The C# tests break the connection from inside the server; here the first established connection is broken by a
-// listener throwing, which the worker treats as an unexpected, recoverable failure.
+// listener throwing, which the worker treats as an unexpected, recoverable failure. WaitForFree lets the reconnect wait
+// until the server has released the dropped connection.
 class RavenDB_27175Test extends RemoteTestBase
 {
     public function testCanBeNotifiedOnReconnectionOfAnIdleSubscription(): void
@@ -195,6 +197,7 @@ class RavenDB_27175Test extends RemoteTestBase
 
         $options = new SubscriptionWorkerOptions($name);
         $options->setTimeToWaitBeforeConnectionRetry($timeToWaitBeforeConnectionRetry);
+        $options->setStrategy(SubscriptionOpeningStrategy::waitForFree());
         return $store->subscriptions()->getSubscriptionWorker($options, Company::class);
     }
 }
