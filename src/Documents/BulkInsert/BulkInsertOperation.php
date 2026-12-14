@@ -205,7 +205,7 @@ class BulkInsertOperation
             $command['RemoteParameters'] = $remoteParameters->serialize();
         }
 
-        $this->write(self::toJson($command) . $bytes);
+        $this->write($this->toJson($command) . $bytes);
     }
 
     /**
@@ -278,7 +278,7 @@ class BulkInsertOperation
 
     private function writeCommand(array $command): void
     {
-        $this->write(self::toJson($command));
+        $this->write($this->toJson($command));
     }
 
     private function write(string $data): void
@@ -405,11 +405,12 @@ class BulkInsertOperation
         }
     }
 
-    private static function toJson(array $command): string
+    private function toJson(array $command): string
     {
-        return JsonExtensions::getDefaultEntityMapper()->serialize($command, 'json', [
-            'empty_array_as_object' => true,
-            'json_encode_options' => JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
-        ]);
+        return JsonExtensions::encodeRequestJson(
+            $command,
+            $this->conventions->isSerializeEmptyArraysAsObjects() ? null : [],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
     }
 }

@@ -96,7 +96,10 @@ class MultiGetCommand extends RavenCommand implements CleanCloseable
             'headers' => [
                 'Content-Type' => 'application/json'
             ]
-        ];
+        ] + JsonExtensions::emptyArraysAsListsOptions(
+            $this->requestExecutor->getConventions(),
+            ['Requests.*.Headers', 'Requests.*.Content.QueryParameters']
+        );
 
         return new HttpRequest($url, HttpRequest::POST, $options);
     }

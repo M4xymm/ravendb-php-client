@@ -10,6 +10,7 @@ use RavenDB\Utils\StringUtils;
 use RavenDB\Http\HttpRequestInterface;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Documents\Conventions\DocumentConventions;
+use RavenDB\Extensions\JsonExtensions;
 
 class PatchCommand extends RavenCommand
 {
@@ -104,7 +105,7 @@ class PatchCommand extends RavenCommand
             'headers' => [
                 'Content-Type' => 'application/json',
             ],
-        ];
+        ] + JsonExtensions::emptyArraysAsListsOptions($this->conventions);
 
         $request = new HttpRequest($this->createUrl($serverNode), HttpRequest::PATCH, $options);
 

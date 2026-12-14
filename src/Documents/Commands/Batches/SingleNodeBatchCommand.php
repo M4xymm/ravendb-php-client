@@ -6,6 +6,7 @@ use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\Session\TransactionMode;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
+use RavenDB\Extensions\JsonExtensions;
 use RavenDB\Http\HttpRequest;
 use RavenDB\Http\HttpRequestInterface;
 use RavenDB\Http\RavenCommand;
@@ -93,7 +94,7 @@ class SingleNodeBatchCommand extends RavenCommand implements CleanCloseable
             'json' => [
                 'Commands' => $commands
             ]
-        ];
+        ] + JsonExtensions::emptyArraysAsListsOptions($this->conventions);
 
         if ($this->mode->isClusterWide()) {
             $options['json']['TransactionMode'] = 'ClusterWide';
@@ -101,9 +102,9 @@ class SingleNodeBatchCommand extends RavenCommand implements CleanCloseable
 
         if (!empty($this->attachmentStreams)) {
             $formFields = [
-                'main' => $this->getMapper()->serialize($options['json'], 'json')
+                'main' => JsonExtensions::encodeRequestJson($options['json'], $options['json_map_paths'] ?? null)
             ];
-            unset($options['json']);
+            unset($options['json'], $options['json_map_paths']);
 
             $nameCounter = 1;
             foreach ($this->attachmentStreams as $stream) {

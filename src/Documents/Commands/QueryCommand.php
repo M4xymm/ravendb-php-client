@@ -81,7 +81,7 @@ class QueryCommand extends RavenCommand
             'headers' => [
                 'Content-Type' => 'application/json'
             ]
-        ];
+        ] + JsonExtensions::emptyArraysAsListsOptions($this->session->getConventions(), ['QueryParameters']);
 
         return new HttpRequest($this->createUrl($serverNode), HttpRequest::POST, $options);
     }
