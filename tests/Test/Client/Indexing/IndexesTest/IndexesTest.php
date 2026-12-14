@@ -193,7 +193,7 @@ class IndexesTest extends RemoteTestBase
             $stats = $store->maintenance()->send(new GetStatisticsOperation());
             $staleIndexes = $stats->getStaleIndexes();
             $this->assertCount(1, $staleIndexes);
-            $this->assertEquals($index->getIndexName(), $staleIndexes[0]->getName());
+            $this->assertEquals($index->getIndexName(), $staleIndexes[0]);
         } finally {
             $store->close();
         }

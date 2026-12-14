@@ -345,7 +345,7 @@ class IndexOperationsTest extends RemoteTestBase
 
             $stats = $store->maintenance()->send(new GetStatisticsOperation());
             $this->assertCount(1, $stats->getStaleIndexes());
-            $this->assertEquals($index->getIndexName(), $stats->getStaleIndexes()[0]->getName());
+            $this->assertEquals($index->getIndexName(), $stats->getStaleIndexes()[0]);
 
             $store->maintenance()->send(new StartIndexingOperation());
             $this->waitForIndexing($store);
