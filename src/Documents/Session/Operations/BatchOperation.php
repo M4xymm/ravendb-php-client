@@ -288,7 +288,7 @@ class BatchOperation
     private function handleAttachmentMove(array $batchResult): void
     {
         $this->handleAttachmentDeleteInternal($batchResult, CommandType::attachmentMove(), "Id", "Name", "DocumentChangeVector");
-        $this->handleAttachmentPutInternal($batchResult, CommandType::attachmentMove(), "DestinationId", "DestinationName", "DocumentChangeVector");
+        $this->handleAttachmentPutInternal($batchResult, CommandType::attachmentMove(), "DestinationId", "DestinationName", "DestinationDocumentChangeVector");
     }
 
     private function handleAttachmentDelete(array $batchResult): void

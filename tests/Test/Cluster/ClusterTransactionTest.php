@@ -2,6 +2,7 @@
 
 namespace tests\RavenDB\Test\Cluster;
 
+use RavenDB\Constants\DocumentsMetadata;
 use RavenDB\Exceptions\CompareExchangeInvalidKeyException;
 use RavenDB\Exceptions\RavenException;
 use RavenDB\Documents\Indexes\IndexDefinition;
@@ -559,6 +560,120 @@ select incl(c)')
                 $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
                 $session->advanced()->clusterTransaction()->getCompareExchangeValue(null, $cmpxchgId);
                 $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testClusterWideTransactionWithCounters(): void
+    {
+        $store = $this->getDocumentStore("t10_cluster_counters");
+        try {
+            $session = $store->openSession(self::clusterWideOptions());
+            try {
+                $user = new User();
+                $user->setName("Aviv1");
+                $session->store($user, "users/1");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $session->countersFor("users/1")->increment("likes", 10);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $user = $session->load(User::class, "users/1");
+                $flags = $session->advanced()->getMetadataFor($user)->get(DocumentsMetadata::FLAGS);
+                $this->assertEquals("HasCounters", $flags);
+                $this->assertCount(1, $session->advanced()->getCountersFor($user));
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testThrowOnOptimisticConcurrencyForSingleDocument(): void
+    {
+        $store = $this->getDocumentStore("t10_cluster_single_cv");
+        try {
+            $session = $store->openSession(self::clusterWideOptions());
+            try {
+                $user = new User();
+                $user->setName("Some Other Name");
+                $session->store($user, "user/1", "");
+
+                $this->expectException(IllegalStateException::class);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCannotLoadAtomicGuardViaClusterWideSession(): void
+    {
+        $store = $this->getDocumentStore("t10_cluster_load_guard");
+        try {
+            $session = $store->openSession(self::clusterWideOptions());
+            try {
+                $user = new User();
+                $user->setName("Grisha");
+                $session->store($user, "users/1");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession(self::clusterWideOptions());
+            try {
+                $this->expectException(IllegalStateException::class);
+                $this->expectExceptionMessage("'rvn-atomic/users/1' is an atomic guard and you cannot load it via the session");
+                $session->advanced()->clusterTransaction()->getCompareExchangeValue(null, "rvn-atomic/users/1");
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testClusterWideTransactionWhenLoadingDeletedDocShouldNotTrackMissingAtomicGuard(): void
+    {
+        $store = $this->getDocumentStore("t10_cluster_deleted_doc");
+        try {
+            $session = $store->openSession(self::clusterWideOptions());
+            try {
+                $user = new User();
+                $user->setName("Test");
+                $session->store($user);
+                $session->saveChanges();
+
+                $session->delete($user);
+                $session->saveChanges();
+
+                $id = $user->getId();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession(self::clusterWideOptions());
+            try {
+                $session->load(User::class, $id);
+                $this->assertEquals(0, $session->advanced()->clusterTransaction()->getNumberOfTrackedCompareExchangeValues());
             } finally {
                 $session->close();
             }

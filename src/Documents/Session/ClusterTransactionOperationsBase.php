@@ -2,6 +2,7 @@
 
 namespace RavenDB\Documents\Session;
 
+use RavenDB\Constants\CompareExchange;
 use RavenDB\Type\StringSet;
 use RavenDB\Type\StringArray;
 use RavenDB\Exceptions\IllegalArgumentException;
@@ -18,6 +19,7 @@ class ClusterTransactionOperationsBase
 {
     protected ?DocumentSession $session = null;
     private array $state = [];
+    private array $missingDocumentsToAtomicGuardIndex = [];
 
     public function __construct(?DocumentSession $session)
     {
@@ -31,6 +33,11 @@ class ClusterTransactionOperationsBase
     public function getSession(): DocumentSession
     {
         return $this->session;
+    }
+
+    public function tryGetMissingAtomicGuardFor(string $docId): ?string
+    {
+        return $this->missingDocumentsToAtomicGuardIndex[strtolower($docId)] ?? null;
     }
 
     public function getNumberOfTrackedCompareExchangeValues(): int
@@ -102,6 +109,7 @@ class ClusterTransactionOperationsBase
     public function clear(): void
     {
         $this->state = [];
+        $this->missingDocumentsToAtomicGuardIndex = [];
     }
 
     protected function getCompareExchangeValueInternal(?string $className, ?string $key = null): ?CompareExchangeValue
@@ -253,7 +261,7 @@ class ClusterTransactionOperationsBase
         return $value;
     }
 
-    public function registerCompareExchangeValues(?array $values): void
+    public function registerCompareExchangeValues(?array $values, bool $includingMissingAtomicGuards = false): void
     {
         if ($this->session->noTracking) {
             return;
@@ -261,20 +269,35 @@ class ClusterTransactionOperationsBase
 
         if ($values != null) {
             foreach ($values as $value) {
-                $this->registerCompareExchangeValue(
-                    CompareExchangeValueResultParser::getSingleValue(
-                        null,
-                        $value,
-                        false,
-                        $this->session->getConventions()
-                    )
+                $value = CompareExchangeValueResultParser::getSingleValue(
+                    null,
+                    $value,
+                    false,
+                    $this->session->getConventions()
                 );
+
+                if ($includingMissingAtomicGuards && self::isAtomicGuardKey($value->getKey()) && $value->getChangeVector() !== null) {
+                    $docId = substr($value->getKey(), strlen(CompareExchange::RVN_ATOMIC_PREFIX));
+                    $this->missingDocumentsToAtomicGuardIndex[strtolower($docId)] = $value->getChangeVector();
+                    continue;
+                }
+
+                $this->registerCompareExchangeValue($value);
             }
         }
     }
 
+    private static function isAtomicGuardKey(string $key): bool
+    {
+        return str_starts_with(strtolower($key), CompareExchange::RVN_ATOMIC_PREFIX);
+    }
+
     public function registerCompareExchangeValue(CompareExchangeValue $value): CompareExchangeSessionValue
     {
+        if (self::isAtomicGuardKey($value->getKey())) {
+            throw new IllegalStateException("'" . $value->getKey() . "' is an atomic guard and you cannot load it via the session");
+        }
+
         if ($this->session->noTracking) {
             return new CompareExchangeSessionValue($value);
         }

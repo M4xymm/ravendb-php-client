@@ -163,4 +163,61 @@ class RavenDB_17872Test extends RemoteTestBase
             $store->close();
         }
     }
+
+    private function removeMetadata(DocumentStoreInterface $store, array $metadataToAdd): void
+    {
+        $session = $store->openSession(self::clusterWideOptions());
+        try {
+            $entity = $session->advanced()->clusterTransaction()->getCompareExchangeValue(User::class, self::ID);
+            $this->assertTrue($entity->getMetadata()->remove(self::METADATA_PROP_NAME));
+            foreach ($metadataToAdd as $key => $value) {
+                $entity->getMetadata()->put($key, $value);
+            }
+            $session->saveChanges();
+        } finally {
+            $session->close();
+        }
+    }
+
+    private function assertOnlyMetadataValue(DocumentStoreInterface $store, string $expectedKey, string $expectedValue): void
+    {
+        $session = $store->openSession(self::clusterWideOptions());
+        try {
+            $entity = $session->advanced()->clusterTransaction()->getCompareExchangeValue(User::class, self::ID);
+            $this->assertEquals(1, $entity->getMetadata()->count());
+            $this->assertTrue($entity->getMetadata()->containsKey($expectedKey));
+            $this->assertEquals($expectedValue, $entity->getMetadata()->get($expectedKey));
+        } finally {
+            $session->close();
+        }
+    }
+
+    public function testCompareExchangeMetadataCreateAndTryToRemoveAndAddVal(): void
+    {
+        $store = $this->getDocumentStore("t10_17872_remove_add");
+        try {
+            $this->createCompareExchangeValue($store);
+            $this->putMetadata($store, [self::METADATA_PROP_NAME => self::METADATA_VALUE]);
+            $this->removeMetadata($store, [self::METADATA_PROP_NAME . "1" => self::METADATA_VALUE . "1"]);
+            $this->assertOnlyMetadataValue($store, self::METADATA_PROP_NAME . "1", self::METADATA_VALUE . "1");
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCompareExchangeMetadataCreateAndTryToRemove(): void
+    {
+        $store = $this->getDocumentStore("t10_17872_remove");
+        try {
+            $this->createCompareExchangeValue($store);
+            $this->putMetadata($store, [
+                self::METADATA_PROP_NAME => self::METADATA_VALUE,
+                self::METADATA_PROP_NAME . "1" => self::METADATA_VALUE . "1",
+            ]);
+            $this->removeMetadata($store, []);
+            $this->assertOnlyMetadataValue($store, self::METADATA_PROP_NAME . "1", self::METADATA_VALUE . "1");
+        } finally {
+            $store->close();
+        }
+    }
 }

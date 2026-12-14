@@ -91,4 +91,37 @@ class RavenDB_19629Test extends RemoteTestBase
             $store->close();
         }
     }
+
+    public function testSessionMixture2(): void
+    {
+        $store = $this->getDocumentStore("t10_19629_mixture2");
+        try {
+            $session = $store->openSession(self::clusterWideOptions());
+            try {
+                $session->store(new User(), "foo/bar");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $session->delete("foo/bar");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession(self::clusterWideOptions());
+            try {
+                $this->assertNull($session->load(User::class, "foo/bar"));
+                $session->store(new User(), "foo/bar");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
 }
