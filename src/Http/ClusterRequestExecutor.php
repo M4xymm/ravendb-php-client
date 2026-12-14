@@ -217,7 +217,11 @@ class ClusterRequestExecutor extends RequestExecutor
         return $this->topologyHash . '.' . TopologyLocalCache::CLUSTER_EXTENSION;
     }
 
-    protected function throwExceptions(?string $details): void {
-        throw new IllegalStateException("Failed to retrieve cluster topology from all known nodes" . PHP_EOL . $details);
+    protected function throwExceptions(array $errors): void
+    {
+        throw new IllegalStateException(
+            "Failed to retrieve cluster topology from all known nodes" . PHP_EOL . self::describeNodeErrors($errors),
+            reset($errors) ?: null
+        );
     }
 }
