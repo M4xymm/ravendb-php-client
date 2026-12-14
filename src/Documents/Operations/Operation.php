@@ -4,8 +4,6 @@ namespace RavenDB\Documents\Operations;
 
 use Closure;
 use RavenDB\Documents\Conventions\DocumentConventions;
-use RavenDB\Documents\Operations\Backups\BackupResult;
-use RavenDB\Documents\Smuggler\SmugglerResult;
 use RavenDB\Exceptions\ExceptionDispatcher;
 use RavenDB\Exceptions\ExceptionSchema;
 use RavenDB\Exceptions\TimeoutException;
@@ -19,7 +17,6 @@ use ArrayObject;
 use RavenDB\Documents\Commands\KillOperationCommand;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Primitives\ClosureArray;
-use RavenDB\ServerWide\Operations\RestoreResult;
 
 class Operation
 {
@@ -178,21 +175,13 @@ class Operation
         }
     }
 
-    private const RESULT_TYPES = [
-        'Raven.Client.Documents.Operations.BulkOperationResult, Raven.Client' => BulkOperationResult::class,
-        'Raven.Client.Documents.Smuggler.SmugglerResult, Raven.Client' => SmugglerResult::class,
-        'Raven.Client.Documents.Operations.Backups.BackupResult, Raven.Client' => BackupResult::class,
-        'Raven.Client.ServerWide.Operations.RestoreResult, Raven.Client' => RestoreResult::class,
-    ];
-
     protected function extractResult($data): ?object
     {
-        $resultClass = array_key_exists('$type', $data) ? (self::RESULT_TYPES[$data['$type']] ?? null) : BulkOperationResult::class;
-        if ($resultClass === null) {
-            return null;
+        if (array_key_exists('$type', $data)) {
+            return OperationState::createResult($data);
         }
 
-        return $this->conventions->getEntityMapper()->denormalize($data, $resultClass);
+        return $this->conventions->getEntityMapper()->denormalize($data, BulkOperationResult::class);
     }
 
 }

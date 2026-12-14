@@ -2,8 +2,15 @@
 
 namespace RavenDB\Documents\Operations;
 
+use RavenDB\Documents\Operations\Backups\BackupResult;
+use RavenDB\Documents\Operations\Backups\ShardedBackupProgress;
+use RavenDB\Documents\Operations\Backups\ShardedBackupResult;
+use RavenDB\Documents\Smuggler\ShardedSmugglerProgress;
+use RavenDB\Documents\Smuggler\ShardedSmugglerResult;
+use RavenDB\Documents\Smuggler\SmugglerResult;
 use RavenDB\Extensions\JsonExtensions;
 use RavenDB\ServerWide\Operations\RestoreProgress;
+use RavenDB\ServerWide\Operations\RestoreResult;
 
 class OperationState
 {
@@ -12,11 +19,18 @@ class OperationState
         'Raven.Client.Documents.Operations.IndeterminateProgress, Raven.Client' => IndeterminateProgress::class,
         'Raven.Client.Documents.Operations.IndeterminateProgressCount, Raven.Client' => IndeterminateProgressCount::class,
         'Raven.Client.ServerWide.Operations.RestoreProgress, Raven.Client' => RestoreProgress::class,
+        'Raven.Client.Documents.Smuggler.ShardedSmugglerProgress, Raven.Client' => ShardedSmugglerProgress::class,
+        'Raven.Client.Documents.Operations.Backups.ShardedBackupProgress, Raven.Client' => ShardedBackupProgress::class,
     ];
 
     private const RESULT_TYPES = [
         'Raven.Client.Documents.Operations.BulkOperationResult, Raven.Client' => BulkOperationResult::class,
         'Raven.Client.Documents.Operations.OperationExceptionResult, Raven.Client' => OperationExceptionResult::class,
+        'Raven.Client.Documents.Smuggler.SmugglerResult, Raven.Client' => SmugglerResult::class,
+        'Raven.Client.Documents.Operations.Backups.BackupResult, Raven.Client' => BackupResult::class,
+        'Raven.Client.ServerWide.Operations.RestoreResult, Raven.Client' => RestoreResult::class,
+        'Raven.Client.Documents.Smuggler.ShardedSmugglerResult, Raven.Client' => ShardedSmugglerResult::class,
+        'Raven.Client.Documents.Operations.Backups.ShardedBackupResult, Raven.Client' => ShardedBackupResult::class,
     ];
 
     private ?OperationResultInterface $result = null;
@@ -45,7 +59,7 @@ class OperationState
         return JsonExtensions::getDefaultMapper()->denormalize($data, $progressClass);
     }
 
-    private static function createResult(?array $data, ?OperationStatus $status): ?OperationResultInterface
+    public static function createResult(?array $data, ?OperationStatus $status = null): ?OperationResultInterface
     {
         if ($data === null) {
             return null;
@@ -60,7 +74,20 @@ class OperationState
             return null;
         }
 
+        if (is_subclass_of($resultClass, ShardedOperationResultInterface::class)) {
+            return self::createShardedResult($data, new $resultClass());
+        }
+
         return JsonExtensions::getDefaultMapper()->denormalize($data, $resultClass);
+    }
+
+    private static function createShardedResult(array $data, ShardedOperationResultInterface $result): ShardedOperationResultInterface
+    {
+        foreach ($data['Results'] ?? [] as $nodeResult) {
+            $result->combineWith(self::createResult($nodeResult['Result'] ?? null), $nodeResult['ShardNumber'] ?? 0, $nodeResult['NodeTag'] ?? null);
+        }
+
+        return $result;
     }
 
     public function getResult(): ?OperationResultInterface
