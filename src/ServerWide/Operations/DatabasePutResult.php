@@ -22,6 +22,9 @@ class DatabasePutResult implements ResultInterface
     #[SerializedName("NodesAddedTo")]
     private StringArray $nodesAddedTo;
 
+    #[SerializedName("ShardsDefined")]
+    private bool $shardsDefined = false;
+
     public function __construct()
     {
         $this->nodesAddedTo = new StringArray();
@@ -58,11 +61,21 @@ class DatabasePutResult implements ResultInterface
 
     public function getNodesAddedTo(): StringArray
     {
-        return $$this->nodesAddedTo;
+        return $this->nodesAddedTo;
     }
 
     public function setNodesAddedTo(StringArray $nodesAddedTo): void
     {
         $this->nodesAddedTo = $nodesAddedTo;
+    }
+
+    public function isShardsDefined(): bool
+    {
+        return $this->shardsDefined;
+    }
+
+    public function setShardsDefined(bool $shardsDefined): void
+    {
+        $this->shardsDefined = $shardsDefined;
     }
 }
