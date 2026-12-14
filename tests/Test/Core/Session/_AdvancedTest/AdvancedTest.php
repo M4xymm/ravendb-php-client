@@ -2,6 +2,8 @@
 
 namespace tests\RavenDB\Test\Core\Session\_AdvancedTest;
 
+use RavenDB\Documents\Commands\Batches\DeleteCommandData;
+use RavenDB\Documents\Commands\Batches\PutCommandDataWithJson;
 use RavenDB\Documents\Commands\PutDocumentCommand;
 use RavenDB\Documents\DocumentStore;
 use RavenDB\Exceptions\ConcurrencyException;
@@ -377,5 +379,55 @@ class AdvancedTest extends RemoteTestBase
                 "Raven-PHP-Type" => Company::class,
             ],
         ];
+    }
+
+    public function testCanGetDocumentMetadata(): void
+    {
+        $companyId = "companies/1";
+        $attrKey = "SetDocumentMetadataTestKey";
+        $attrVal = "SetDocumentMetadataTestValue";
+
+        $store = $this->getDocumentStore("session_core");
+        try {
+            $json = $this->companyJson($companyId);
+            $json["@metadata"][$attrKey] = $attrVal;
+            $store->getRequestExecutor()->execute(new PutDocumentCommand($companyId, null, $json));
+
+            $session = $store->openSession();
+            try {
+                $company = $session->load(Company::class, $companyId);
+                $result = $session->advanced()->getMetadataFor($company);
+                $this->assertNotNull($result);
+                $this->assertEquals($attrVal, $result->get($attrKey));
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanUseDefer(): void
+    {
+        $store = $this->getDocumentStore("session_core");
+        try {
+            $session = $store->openSession();
+            try {
+                $session->advanced()->defer([
+                    new PutCommandDataWithJson("company1", null, null, ["name" => "company 1"]),
+                    new PutCommandDataWithJson("company2", null, null, ["name" => "company 2"]),
+                ]);
+                $session->advanced()->defer(new DeleteCommandData("company1"));
+
+                $session->saveChanges();
+
+                $this->assertNull($session->load(Company::class, "company1"));
+                $this->assertNotNull($session->load(Company::class, "company2"));
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
     }
 }

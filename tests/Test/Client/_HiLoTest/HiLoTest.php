@@ -5,6 +5,7 @@ namespace tests\RavenDB\Test\Client\_HiLoTest;
 use RavenDB\Documents\DocumentStore;
 use RavenDB\Documents\Identity\HiLoIdGenerator;
 use RavenDB\Documents\Identity\MultiDatabaseHiLoIdGenerator;
+use RavenDB\Exceptions\IllegalStateException;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
 
@@ -338,5 +339,63 @@ class HiLoTest extends RemoteTestBase
         } finally {
             $store->close();
         }
+    }
+
+    public function testSaveChangesAfterStoreCloseShouldThrow(): void
+    {
+        $store = $this->getDocumentStore("session_core");
+        try {
+            $closedStore = $this->newOptimisticStore($store);
+
+            $session = $closedStore->openSession();
+            try {
+                $session->store(new User());
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $closedStore->openSession();
+            try {
+                $session->store(new User());
+
+                $closedStore->close();
+
+                $session->store(new User());
+                try {
+                    $session->saveChanges();
+                    $this->fail("saveChanges should throw after the store is closed");
+                } catch (IllegalStateException $e) {
+                    $this->assertStringContainsString("document store has already been disposed", $e->getMessage());
+                }
+            } finally {
+                $session->close();
+            }
+
+            $reopenedStore = $this->newOptimisticStore($store);
+            try {
+                $session = $reopenedStore->openSession();
+                try {
+                    $session->store(new User());
+                    $session->saveChanges();
+                } finally {
+                    $session->close();
+                }
+            } finally {
+                $reopenedStore->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function newOptimisticStore(DocumentStore $store): DocumentStore
+    {
+        $newStore = new DocumentStore();
+        $newStore->setUrls($store->getUrls());
+        $newStore->setDatabase($store->getDatabase());
+        $newStore->getConventions()->setUseOptimisticConcurrency(true);
+        $newStore->initialize();
+        return $newStore;
     }
 }

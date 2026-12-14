@@ -9,7 +9,6 @@ use RavenDB\Type\TypedList;
 use RavenDB\Type\StringList;
 use InvalidArgumentException;
 use RavenDB\Primitives\ClosureArray;
-use RavenDB\Exceptions\RavenException;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Extensions\EntityMapper;
 use RavenDB\Extensions\JsonExtensions;
@@ -204,15 +203,7 @@ class DocumentConventions
         };
 
         $this->findPhpClassByName = function($name) {
-            try {
-                if (!class_exists($name)) {
-                    throw new RuntimeException('Class: ' . $name .  ' does not exists.');
-                }
-
-                return $name;
-            } catch (Throwable $e) {
-                throw new RavenException("Unable to find class by name = " . $name, $e);
-            }
+            return class_exists($name) ? $name : null;
         };
 
 
