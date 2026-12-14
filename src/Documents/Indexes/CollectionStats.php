@@ -6,6 +6,7 @@ class CollectionStats
 {
     private ?int $lastProcessedDocumentEtag = null;
     private ?int $lastProcessedTombstoneEtag = null;
+    private ?int $lastProcessedTimeSeriesDeletedRangeEtag = null;
     private int $documentLag = -1;
     private int $tombstoneLag = -1;
 
@@ -27,6 +28,16 @@ class CollectionStats
     public function setLastProcessedTombstoneEtag(?int $lastProcessedTombstoneEtag): void
     {
         $this->lastProcessedTombstoneEtag = $lastProcessedTombstoneEtag;
+    }
+
+    public function getLastProcessedTimeSeriesDeletedRangeEtag(): ?int
+    {
+        return $this->lastProcessedTimeSeriesDeletedRangeEtag;
+    }
+
+    public function setLastProcessedTimeSeriesDeletedRangeEtag(?int $lastProcessedTimeSeriesDeletedRangeEtag): void
+    {
+        $this->lastProcessedTimeSeriesDeletedRangeEtag = $lastProcessedTimeSeriesDeletedRangeEtag;
     }
 
     public function getDocumentLag(): ?int
