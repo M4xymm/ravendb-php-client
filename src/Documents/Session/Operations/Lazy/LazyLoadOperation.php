@@ -144,7 +144,7 @@ class LazyLoadOperation implements LazyOperationInterface
         }
     }
 
-    private function _handleResponse(GetDocumentsResult $loadResult): void
+    private function _handleResponse(?GetDocumentsResult $loadResult): void
     {
         if (!empty($this->alreadyInSession)) {
             // push this to the session

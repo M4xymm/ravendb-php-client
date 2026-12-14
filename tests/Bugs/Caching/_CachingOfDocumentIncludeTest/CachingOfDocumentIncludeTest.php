@@ -375,4 +375,58 @@ class CachingOfDocumentIncludeTest extends RemoteTestBase
             $store->close();
         }
     }
+
+    public function test_will_refresh_result_when_included_document_changes(): void
+    {
+        $store = $this->getDocumentStore('CachingOfDocumentIncludeTest_' . bin2hex(random_bytes(4)));
+        try {
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setName("Ayende");
+                $session->store($user);
+
+                $partner = new User();
+                $partner->setPartnerId("users/1-A");
+                $session->store($partner);
+
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $session->include("partnerId")
+                    ->load(User::class, "users/2-A");
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $session->include("partnerId")
+                    ->load(User::class, "users/2-A");
+                $this->assertEquals(1, $session->advanced()->getRequestExecutor()->getCache()->getNumberOfItems());
+
+                $session->load(User::class, "users/1-A")->setName("foo");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $session->include("partnerId")
+                    ->load(User::class, "users/2-A");
+                $this->assertEquals(1, $session->advanced()->getRequestExecutor()->getCache()->getNumberOfItems());
+                $this->assertEquals("foo", $session->load(User::class, "users/1-A")->getName());
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
 }
