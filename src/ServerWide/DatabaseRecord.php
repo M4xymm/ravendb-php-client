@@ -14,6 +14,7 @@ use RavenDB\Documents\Operations\Revisions\RevisionsConfiguration;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesConfiguration;
 use RavenDB\Documents\Queries\Sorting\SorterDefinitionArray;
 use RavenDB\ServerWide\Sharding\ShardingConfiguration;
+
 use Symfony\Component\Serializer\Attribute\Ignore;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
