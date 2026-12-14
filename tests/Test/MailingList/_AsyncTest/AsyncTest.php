@@ -54,4 +54,45 @@ class AsyncTest extends RemoteTestBase
             $store->close();
         }
     }
+
+    public function testLoadNonExistent(): void
+    {
+        $store = $this->getDocumentStore("session_core");
+        try {
+            $session = $store->openSession();
+            try {
+                $this->assertNull($session->load(Dummy::class, "dummies/-1337"));
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testLoad(): void
+    {
+        $store = $this->getDocumentStore("session_core");
+        try {
+            $session = $store->openSession();
+            try {
+                $session->store(new Dummy());
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            for ($i = 0; $i < 2; $i++) {
+                $session = $store->openSession();
+                try {
+                    $session->load(Dummy::class, "dummies/1-A");
+                    $this->assertEquals(1, $store->getRequestExecutor()->getCache()->getNumberOfItems());
+                } finally {
+                    $session->close();
+                }
+            }
+        } finally {
+            $store->close();
+        }
+    }
 }
