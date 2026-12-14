@@ -123,7 +123,7 @@ class BatchOperation
                     $this->handlePut($i - $skip, $batchResult, false);
                     break;
                 case CommandType::FORCE_REVISION_CREATION:
-//                    handleForceRevisionCreation(batchResult);
+                    $this->handleForceRevisionCreation($batchResult);
                     break;
                 case CommandType::BATCH_TRACK_CHANGES:
                     $skip++;
@@ -456,31 +456,26 @@ class BatchOperation
         }
     }
 
-//    private void handleForceRevisionCreation(ObjectNode batchResult) {
-//        // When forcing a revision for a document that does Not have any revisions yet then the HasRevisions flag is added to the document.
-//        // In this case we need to update the tracked entities in the session with the document new change-vector.
-//
-//        if (!getBooleanField(batchResult, CommandType.FORCE_REVISION_CREATION, "RevisionCreated")) {
-//            // no forced revision was created...nothing to update.
-//            return;
-//        }
-//
-//        String id = getStringField(batchResult, CommandType.FORCE_REVISION_CREATION, Constants.Documents.Metadata.ID);
-//        String changeVector = getStringField(batchResult, CommandType.FORCE_REVISION_CREATION, Constants.Documents.Metadata.CHANGE_VECTOR);
-//
-//        DocumentInfo documentInfo = _session.documentsById.getValue(id);
-//        if (documentInfo == null) {
-//            return;
-//        }
-//
-//        documentInfo.setChangeVector(changeVector);
-//
-//        handleMetadataModifications(documentInfo, batchResult, id, changeVector);
-//
-//        AfterSaveChangesEventArgs afterSaveChangesEventArgs = new AfterSaveChangesEventArgs(_session, documentInfo.getId(), documentInfo.getEntity());
-//        _session.onAfterSaveChangesInvoke(afterSaveChangesEventArgs);
-//    }
-//
+    private function handleForceRevisionCreation(array $batchResult): void
+    {
+        if (!self::getBooleanField($batchResult, CommandType::forceRevisionCreation(), 'RevisionCreated')) {
+            return;
+        }
+
+        $id = $this->getStringField($batchResult, CommandType::forceRevisionCreation(), DocumentsMetadata::ID);
+        $changeVector = $this->getStringField($batchResult, CommandType::forceRevisionCreation(), DocumentsMetadata::CHANGE_VECTOR);
+
+        $documentInfo = $this->session->documentsById->getValue($id);
+        if ($documentInfo == null) {
+            return;
+        }
+
+        $this->handleMetadataModifications($documentInfo, $batchResult, $id, $changeVector);
+
+        $afterSaveChangesEventArgs = new AfterSaveChangesEventArgs($this->session, $documentInfo->getId(), $documentInfo->getEntity());
+        $this->session->onAfterSaveChangesInvoke($afterSaveChangesEventArgs);
+    }
+
     private function handlePut(int $index, array $batchResult, bool $isDeferred): void
     {
         $entity = null;
@@ -611,14 +606,15 @@ class BatchOperation
         return intval($jsonNode);
     }
 
-//    private static boolean getBooleanField(ObjectNode json, CommandType type, String fieldName) {
-//        JsonNode jsonNode = json.get(fieldName);
-//        if (jsonNode == null || !jsonNode.isBoolean()) {
-//            throwMissingField(type, fieldName);
-//        }
-//
-//        return jsonNode.asBoolean();
-//    }
+    private static function getBooleanField(array $json, CommandType $type, string $fieldName): bool
+    {
+        $jsonNode = $json[$fieldName] ?? null;
+        if (!is_bool($jsonNode)) {
+            self::throwMissingField($type, $fieldName);
+        }
+
+        return $jsonNode;
+    }
 
     private static function throwInvalidValue(?string $arg, ?string $fieldName): void
     {

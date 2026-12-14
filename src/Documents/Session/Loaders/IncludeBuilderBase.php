@@ -4,6 +4,7 @@ namespace RavenDB\Documents\Session\Loaders;
 
 use DateTime;
 use DateTimeInterface;
+use DateTimeZone;
 use RavenDB\Constants\TimeSeries;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\Operations\TimeSeries\AbstractTimeSeriesRangeSet;
@@ -133,7 +134,9 @@ class IncludeBuilderBase
 
     protected function _includeRevisionsBefore(?DateTime $revisionsToIncludeByDateTime): void
     {
-        $this->revisionsToIncludeByDateTime = $revisionsToIncludeByDateTime;
+        $this->revisionsToIncludeByDateTime = $revisionsToIncludeByDateTime === null
+            ? null
+            : DateTime::createFromInterface($revisionsToIncludeByDateTime)->setTimezone(new DateTimeZone('UTC'));
     }
 
     protected function _includeRevisionsByChangeVectors(?string $path): void

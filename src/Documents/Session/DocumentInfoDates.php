@@ -2,30 +2,35 @@
 
 namespace RavenDB\Documents\Session;
 
-use DateTime;
-use Ds\Map as DSMap;
+use DateTimeInterface;
 
 class DocumentInfoDates
 {
-    private ?DSMap $map = null;
-
-    public function __construct()
-    {
-        $this->map = new DSMap();
-    }
+    private array $map = [];
 
     public function clear(): void
     {
-        $this->map->clear();
+        $this->map = [];
     }
 
-    public function put(DateTime $key, DocumentInfo $value): void
+    public function put(DateTimeInterface $key, DocumentInfo $value): void
     {
-        $this->map->put($key, $value);
+        $this->map[self::keyOf($key)] = $value;
     }
 
-    public function get(DateTime $key): ?DocumentInfo
+    public function get(DateTimeInterface $key): ?DocumentInfo
     {
-        return $this->map->get($key);
+        return $this->map[self::keyOf($key)] ?? null;
+    }
+
+    public function containsKey(DateTimeInterface $key): bool
+    {
+        return array_key_exists(self::keyOf($key), $this->map);
+    }
+
+    // dates travel with millisecond precision, so keys compare the same instant at that precision
+    private static function keyOf(DateTimeInterface $date): string
+    {
+        return $date->format('U.v');
     }
 }
