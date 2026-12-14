@@ -8,7 +8,11 @@ use RavenDB\Documents\Commands\GetNextOperationIdCommand;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\DocumentStoreInterface;
 use RavenDB\Documents\Identity\GenerateEntityIdOnTheClient;
+use RavenDB\Documents\Operations\BulkInsertProgress;
 use RavenDB\Documents\Operations\GetOperationStateCommand;
+use RavenDB\Documents\Operations\OperationStatus;
+use RavenDB\Documents\Operations\OperationStatusChange;
+use RavenDB\Documents\Session\BulkInsertOnProgressEventArgs;
 use RavenDB\Documents\Session\EntityToJson;
 use RavenDB\Documents\Session\MetadataDictionaryInterface;
 use RavenDB\Documents\TimeSeries\TimeSeriesOperations;
@@ -18,7 +22,11 @@ use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\UnsupportedOperationException;
 use RavenDB\Extensions\JsonExtensions;
 use RavenDB\Http\RequestExecutor;
+use RavenDB\Primitives\ClosureArray;
+use RavenDB\Primitives\EventHelper;
+use RavenDB\Type\Duration;
 use RavenDB\Utils\StringUtils;
+use Closure;
 use Throwable;
 
 /**
@@ -28,6 +36,11 @@ class BulkInsertOperation
 {
     private const MAX_BATCH_SIZE = 1024 * 1024;
     private const MAX_COUNTERS_IN_BATCH = 1024;
+    private const PROGRESS_WAIT_TIMEOUT_SECONDS = 15;
+
+    private DocumentStoreInterface $store;
+    private string $database;
+    private ClosureArray $onProgress;
 
     private DocumentConventions $conventions;
     private RequestExecutor $requestExecutor;
@@ -50,6 +63,9 @@ class BulkInsertOperation
             );
         }
 
+        $this->store = $store;
+        $this->database = $database;
+        $this->onProgress = new ClosureArray();
         $this->options = $options ?? new BulkInsertOptions();
         $this->conventions = $store->getConventions();
         $this->requestExecutor = $store->getRequestExecutor($database);
@@ -57,6 +73,22 @@ class BulkInsertOperation
             $this->conventions,
             fn(object $entity) => $this->conventions->generateDocumentId($database, $entity)
         );
+    }
+
+    /**
+     * Each batch is a separate server operation, so the progress counts one batch and listeners run while
+     * the batch is sent (when the buffer fills up and on close()), not on every store() call.
+     *
+     * @param Closure(BulkInsertOperation, BulkInsertOnProgressEventArgs): void $handler
+     */
+    public function addOnProgressListener(Closure $handler): void
+    {
+        $this->onProgress->append($handler);
+    }
+
+    public function removeOnProgressListener(Closure $handler): void
+    {
+        $this->onProgress->removeValue($handler);
     }
 
     public function store(object $entity, ?string $id = null, ?MetadataDictionaryInterface $metadata = null): void
@@ -268,6 +300,40 @@ class BulkInsertOperation
         $operationId = $getIdCommand->getResult();
         $nodeTag = $getIdCommand->getNodeTag();
 
+        if ($this->onProgress->count() === 0 || $nodeTag === null) {
+            $this->executeBatch($operationId, $nodeTag, $body);
+            return;
+        }
+
+        $changes = $this->store->changes($this->database, $nodeTag);
+        $operationChanges = $changes->forOperationId($operationId);
+        $finished = false;
+        $subscription = $operationChanges->subscribe(function (OperationStatusChange $change) use (&$finished) {
+            $state = $change->getState();
+            if ($state?->getStatus() !== OperationStatus::InProgress) {
+                $finished = true;
+                return;
+            }
+
+            $progress = $state->getProgress();
+            if ($progress instanceof BulkInsertProgress) {
+                EventHelper::invoke($this->onProgress, $this, new BulkInsertOnProgressEventArgs($progress));
+            }
+        });
+
+        try {
+            $operationChanges->ensureSubscribedNow();
+            $this->executeBatch($operationId, $nodeTag, $body);
+            $changes->processChanges(Duration::ofSeconds(self::PROGRESS_WAIT_TIMEOUT_SECONDS), function () use (&$finished) {
+                return $finished;
+            });
+        } finally {
+            $subscription->close();
+        }
+    }
+
+    private function executeBatch(int $operationId, ?string $nodeTag, string $body): void
+    {
         try {
             $this->requestExecutor->execute(new BulkInsertCommand(
                 $operationId,
