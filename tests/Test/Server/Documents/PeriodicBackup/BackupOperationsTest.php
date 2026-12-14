@@ -23,8 +23,10 @@ use RavenDB\Documents\Operations\Backups\StartBackupOperation;
 use RavenDB\Documents\Operations\Backups\UpdatePeriodicBackupOperation;
 use RavenDB\Documents\Operations\CompareExchange\GetCompareExchangeValueOperation;
 use RavenDB\Documents\Operations\CompareExchange\PutCompareExchangeValueOperation;
+use RavenDB\Documents\Operations\GetOngoingTaskInfoOperation;
 use RavenDB\Documents\Operations\Identities\GetIdentitiesOperation;
 use RavenDB\Documents\Operations\Identities\SeedIdentityForOperation;
+use RavenDB\Documents\Operations\OngoingTasks\OngoingTaskType;
 use RavenDB\Documents\Operations\Operation;
 use RavenDB\Documents\Operations\OperationIdResult;
 use RavenDB\Exceptions\IllegalStateException;
@@ -272,6 +274,24 @@ class BackupOperationsTest extends RemoteTestBase
                     $session->close();
                 }
             });
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanSetPinToNodeBackup(): void
+    {
+        TestRunGuard::disableTestIfLicenseNotAvailable($this);
+
+        $store = $this->getDocumentStore('backup');
+        try {
+            $config = self::periodicBackupConfiguration(self::localSettings());
+            $config->setPinToMentorNode(true);
+            $updateResult = $store->maintenance()->send(new UpdatePeriodicBackupOperation($config));
+
+            $task = $store->maintenance()->send(new GetOngoingTaskInfoOperation($updateResult->getTaskId(), OngoingTaskType::backup()));
+
+            $this->assertTrue($task->isPinToMentorNode());
         } finally {
             $store->close();
         }

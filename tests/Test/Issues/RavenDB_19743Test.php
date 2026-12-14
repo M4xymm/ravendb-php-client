@@ -7,6 +7,7 @@ use RavenDB\Documents\Operations\Configuration\ClientConfiguration;
 use RavenDB\Documents\Operations\Configuration\PutClientConfigurationOperation;
 use RavenDB\Exceptions\Documents\Session\NonUniqueObjectException;
 use tests\RavenDB\Infrastructure\Orders\Company;
+use tests\RavenDB\Infrastructure\TestRunGuard;
 use tests\RavenDB\RemoteTestBase;
 
 class RavenDB_19743Test extends RemoteTestBase
@@ -34,6 +35,29 @@ class RavenDB_19743Test extends RemoteTestBase
             $this->expectException(NonUniqueObjectException::class);
 
             $this->storeCompanies($store, "companies!");
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCreateValidConfigurationThenDisableShouldCreateDataWithDefaultPartSeparator(): void
+    {
+        TestRunGuard::disableTestIfLicenseNotAvailable($this);
+
+        $store = $this->getDocumentStore('client_configuration_19743');
+        try {
+            $configuration = new ClientConfiguration();
+            $configuration->setIdentityPartsSeparator("!");
+            $configuration->setDisabled(false);
+            $store->maintenance()->send(new PutClientConfigurationOperation($configuration));
+
+            $disabled = new ClientConfiguration();
+            $disabled->setDisabled(true);
+            $store->maintenance()->send(new PutClientConfigurationOperation($disabled));
+
+            $this->storeCompanies($store, "company|");
+
+            $this->assertIdsStartWith($store, "company/");
         } finally {
             $store->close();
         }
