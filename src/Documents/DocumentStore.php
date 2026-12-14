@@ -8,6 +8,8 @@ use Ramsey\Uuid\Uuid;
 use RavenDB\Documents\Changes\DatabaseChanges;
 use RavenDB\Documents\Changes\DatabaseChangesInterface;
 use RavenDB\Documents\Changes\SingleNodeDatabaseChangesInterface;
+use RavenDB\Documents\BulkInsert\BulkInsertOperation;
+use RavenDB\Documents\BulkInsert\BulkInsertOptions;
 use RavenDB\Documents\Identity\HiLoIdGeneratorInterface;
 use RavenDB\Documents\Operations\OperationExecutor;
 use RavenDB\Documents\Identity\MultiDatabaseHiLoIdGenerator;
@@ -404,12 +406,12 @@ class DocumentStore extends DocumentStoreBase
         return $this->operationExecutor;
     }
 
-//    public function bulkInsert(string $database = '', ?BulkInsertOptions $options = null): BulkInsertOperation
-//    {
-//        $this->assertInitialized();
-//
-//        return new BulkInsertOperation($this->getEffectiveDatabase($database), $this, $options);
-//    }
+    public function bulkInsert(?string $database = null, ?BulkInsertOptions $options = null): BulkInsertOperation
+    {
+        $this->assertInitialized();
+
+        return new BulkInsertOperation($this->getEffectiveDatabase($database), $this, $options);
+    }
 
 
 }
