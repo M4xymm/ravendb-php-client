@@ -20,6 +20,7 @@ use RavenDB\Documents\Replication\ReplicationPerformance;
 use RavenDB\Documents\Session\SessionDocumentTimeSeriesInterface;
 use RavenDB\Documents\Smuggler\DatabaseItemType;
 use RavenDB\Documents\Smuggler\DatabaseItemTypeSet;
+use RavenDB\Extensions\JsonExtensions;
 use RavenDB\Utils\DateUtils;
 use tests\RavenDB\Infrastructure\CreateSampleDataOperation;
 use tests\RavenDB\Infrastructure\Entity\Company;
@@ -92,6 +93,21 @@ class GetStatisticsCommandTest extends RemoteTestBase
                 $this->assertNotNull($indexInformation->getType());
                 $this->assertNotNull($indexInformation->getLastIndexingTime());
             }
+
+            $this->assertSame([], $stats->getStaleIndexes());
+
+            $staleIndex = new IndexInformation();
+            $staleIndex->setName("Orders/Totals");
+            $staleIndex->setStale(true);
+            $stats->getIndexes()->append($staleIndex);
+            $this->assertSame(["Orders/Totals"], $stats->getStaleIndexes());
+
+            $archivedIndex = JsonExtensions::getDefaultMapper()->denormalize(
+                ['Name' => 'Orders/Archived', 'IsStale' => true, 'ArchivedDataProcessingBehavior' => 'IncludeArchived'],
+                IndexInformation::class
+            );
+            $this->assertTrue($archivedIndex->isStale());
+            $this->assertTrue($archivedIndex->getArchivedDataProcessingBehavior()->isIncludeArchived());
         } finally {
             $store->close();
         }
