@@ -3,9 +3,12 @@
 namespace tests\RavenDB\Test\Client\Subscriptions;
 
 use RavenDB\Documents\Conventions\DocumentConventions;
+use RavenDB\Documents\Operations\GetOngoingTaskInfoOperation;
+use RavenDB\Documents\Operations\OngoingTasks\OngoingTaskType;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesRangeType;
 use RavenDB\Documents\Session\Loaders\SubscriptionIncludeBuilderInterface;
 use RavenDB\Documents\Subscriptions\DocumentSubscriptions;
+use RavenDB\Documents\Subscriptions\SubscriptionBatch;
 use RavenDB\Documents\Subscriptions\SubscriptionCreationOptions;
 use RavenDB\Documents\Subscriptions\SubscriptionState;
 use RavenDB\Documents\Subscriptions\SubscriptionUpdateOptions;
@@ -343,6 +346,48 @@ class SubscriptionsBasicTest extends RemoteTestBase
         $options = DocumentSubscriptions::createSubscriptionOptionsFromClass(new DocumentConventions(), null, User::class, true);
 
         $this->assertEquals("from 'Users' (Revisions = true) as doc", $options->getQuery());
+    }
+
+    public function testGetOngoingTaskInfoOperationShouldReturnCorrectTaskStatus(): void
+    {
+        $store = $this->getDocumentStore("t4_subscriptions_basic");
+        try {
+            $session = $store->openSession();
+            try {
+                $session->store(new User());
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $name = $store->subscriptions()->create(User::class);
+            $state = $store->subscriptions()->getSubscriptionState($name);
+
+            $worker = $store->subscriptions()->getSubscriptionWorker($name);
+            $taskInfoById = null;
+            $taskInfoByName = null;
+            $worker->run(function (SubscriptionBatch $batch) use ($store, $state, $worker, &$taskInfoById, &$taskInfoByName) {
+                $taskInfoById = $store->maintenance()->send(
+                    new GetOngoingTaskInfoOperation($state->getSubscriptionId(), OngoingTaskType::subscription())
+                );
+                $taskInfoByName = $store->maintenance()->send(
+                    new GetOngoingTaskInfoOperation($state->getSubscriptionName(), OngoingTaskType::subscription())
+                );
+                $worker->close();
+            });
+
+            $this->assertNotNull($taskInfoById);
+            $this->assertTrue($taskInfoById->getTaskState()->isEnabled());
+            $this->assertTrue($taskInfoById->getTaskType()->isSubscription());
+            $this->assertTrue($taskInfoById->getTaskConnectionStatus()->isActive());
+
+            $this->assertNotNull($taskInfoByName);
+            $this->assertEquals($taskInfoById->getTaskState(), $taskInfoByName->getTaskState());
+            $this->assertEquals($taskInfoById->getTaskType(), $taskInfoByName->getTaskType());
+            $this->assertEquals($taskInfoById->getTaskConnectionStatus(), $taskInfoByName->getTaskConnectionStatus());
+        } finally {
+            $store->close();
+        }
     }
 
     private static function creationOptions(string $query, string $name): SubscriptionCreationOptions

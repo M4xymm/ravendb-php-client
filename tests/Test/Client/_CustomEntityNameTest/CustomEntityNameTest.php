@@ -5,6 +5,9 @@ namespace tests\RavenDB\Test\Client\_CustomEntityNameTest;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\DocumentStore;
 use RavenDB\Documents\Queries\Query;
+use RavenDB\Documents\Session\Loaders\SubscriptionIncludeBuilderInterface;
+use RavenDB\Documents\Subscriptions\SubscriptionBatch;
+use RavenDB\Documents\Subscriptions\SubscriptionCreationOptions;
 use RavenDB\Type\Duration;
 use tests\RavenDB\RemoteTestBase;
 
@@ -136,6 +139,52 @@ class CustomEntityNameTest extends RemoteTestBase
                 } finally {
                     $session->close();
                 }
+            } finally {
+                $store->close();
+            }
+        }
+    }
+
+    public function testFindCollectionNameWhenSubscribeWithInclude(): void
+    {
+        foreach (self::getChars() as $c) {
+            $this->c = $c;
+            $store = $this->getDocumentStore("t4_entity_name");
+            try {
+                $session = $store->openSession();
+                try {
+                    $car = new Car();
+                    $car->setManufacturer("BMW");
+                    $session->store($car);
+                    $user = new User();
+                    $user->setCarId($car->getId());
+                    $session->store($user);
+                    $session->saveChanges();
+                } finally {
+                    $session->close();
+                }
+
+                $options = new SubscriptionCreationOptions();
+                $options->setIncludes(fn(SubscriptionIncludeBuilderInterface $builder) => $builder->includeDocuments("carId"));
+                $name = $store->subscriptions()->create(User::class, $options);
+
+                $worker = $store->subscriptions()->getSubscriptionWorker($name, User::class);
+                $requests = null;
+                $worker->run(function (SubscriptionBatch $batch) use ($worker, &$requests) {
+                    $this->assertNotEmpty($batch->getItems());
+                    $session = $batch->openSession();
+                    try {
+                        foreach ($batch->getItems() as $item) {
+                            $session->load(Car::class, $item->getResult()->getCarId());
+                        }
+                        $requests = $session->advanced()->getNumberOfRequests();
+                    } finally {
+                        $session->close();
+                    }
+                    $worker->close();
+                });
+
+                $this->assertSame(0, $requests);
             } finally {
                 $store->close();
             }
