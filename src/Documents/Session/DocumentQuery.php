@@ -132,12 +132,11 @@ class DocumentQuery extends AbstractDocumentQuery
                 return method_exists($projectionClass, 'set' . ucfirst($item));
             });
 
-        if ($this->getConventions()->getEntityMapper()->isDotNetNamingStrategyEnabled()) {
-            $projections = array_map(
-                function ($itemName) {
-                    return ucfirst($itemName);
-                }, $projections);
-        }
+        $mapper = $this->getConventions()->getEntityMapper();
+        $projections = array_map(
+            fn(string $propertyName) => $mapper->convertPropertyName($propertyName, $projectionClass),
+            $projections
+        );
 
         $fields = $projections;
         $fromAlias = null;
@@ -678,10 +677,11 @@ class DocumentQuery extends AbstractDocumentQuery
                 $identityProperty = $this->getConventions()->getIdentityProperty($resultClass);
 
                 if ($identityProperty != null) {
+                    $identityField = $this->getConventions()->getConvertedPropertyNameFor($identityProperty, $resultClass);
                     $fields = [];
 
                     foreach ($queryData->getFields() as $field) {
-                        $fields[] = strcmp($field, $identityProperty) == 0 ? DocumentsIndexingFields::DOCUMENT_ID_FIELD_NAME : $field;
+                        $fields[] = strcmp($field, $identityField) == 0 ? DocumentsIndexingFields::DOCUMENT_ID_FIELD_NAME : $field;
                     }
                 }
             }

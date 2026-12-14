@@ -33,9 +33,12 @@ class JsonExtensions
         return self::$entityMapper;
     }
 
-    public static function createDefaultEntityMapper(array $normalizers = [], array $encoders = []): EntityMapper
-    {
-        $dotNetNamingConverter = new DotNetNamingConverter();
+    public static function createDefaultEntityMapper(
+        array $normalizers = [],
+        array $encoders = [],
+        ?DotNetNamingConverter $dotNetNamingConverter = null
+    ): EntityMapper {
+        $dotNetNamingConverter ??= new DotNetNamingConverter();
         $dotNetNamingConverter->setEnabled(false);
 
         $allNormalizers = array_merge($normalizers, self::getDefaultNormalizers($dotNetNamingConverter));
