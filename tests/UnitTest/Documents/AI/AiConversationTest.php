@@ -12,6 +12,7 @@ use RavenDB\Documents\Operations\AI\Agents\AiAgentActionRequest;
 use RavenDB\Documents\Operations\AI\Agents\ConversationResult;
 use RavenDB\Documents\Operations\AI\Agents\RunConversationOperation;
 use RavenDB\Documents\Operations\MaintenanceOperationExecutor;
+use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
 use RuntimeException;
 
@@ -187,6 +188,53 @@ class AiConversationTest extends TestCase
         $this->conversation()->getId();
     }
 
+    public function testUserPromptCannotBeEmpty(): void
+    {
+        $conversation = $this->conversation();
+
+        foreach ([fn() => $conversation->setUserPrompt(""), fn() => $conversation->addUserPrompt("")] as $action) {
+            try {
+                $action();
+                $this->fail("Expected IllegalArgumentException");
+            } catch (IllegalArgumentException $e) {
+                $this->assertStringContainsString("cannot be null or empty", $e->getMessage());
+            }
+        }
+    }
+
+    public function testAddUserPromptRejectsAnEmptyStringAmongMany(): void
+    {
+        $this->expectException(IllegalArgumentException::class);
+        $this->expectExceptionMessage("cannot be null or empty");
+        $this->conversation()->addUserPrompt("single string", "", "third string");
+    }
+
+    public function testActionResponseCanBeAList(): void
+    {
+        $conversation = $this->conversation();
+
+        $conversation->addActionResponse("tool-1", [new ProductInfo("Widget", 9.99), new ProductInfo("Gadget", 19.99)]);
+
+        $this->assertEquals(
+            [["name" => "Widget", "price" => 9.99], ["name" => "Gadget", "price" => 19.99]],
+            json_decode(self::actionResponseContent($conversation, "tool-1"), true)
+        );
+    }
+
+    public function testActionResponseCanBeAnEmptyList(): void
+    {
+        $conversation = $this->conversation();
+
+        $conversation->addActionResponse("tool-1", []);
+
+        $this->assertEquals("[]", self::actionResponseContent($conversation, "tool-1"));
+    }
+
+    private static function actionResponseContent(AiConversation $conversation, string $toolId): string
+    {
+        return (fn() => $this->actionResponses[$toolId]->getContent())->call($conversation);
+    }
+
     private function conversation(): AiConversation
     {
         $executor = $this->createStub(MaintenanceOperationExecutor::class);
@@ -245,5 +293,22 @@ class SampleAnswer
     public function setRelevant(bool $relevant): void
     {
         $this->relevant = $relevant;
+    }
+}
+
+class ProductInfo
+{
+    public function __construct(private string $name, private float $price)
+    {
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function getPrice(): float
+    {
+        return $this->price;
     }
 }

@@ -3,7 +3,15 @@
 namespace tests\RavenDB\Test\Issues\RavenDB_22076Test;
 
 use Closure;
+use RavenDB\Constants\Indexes;
+use RavenDB\Documents\Indexes\IndexConfiguration;
+use RavenDB\Documents\Indexes\IndexDefinition;
+use RavenDB\Documents\Indexes\IndexDefinitionCompareDifferences;
+use RavenDB\Documents\Indexes\IndexFieldOptions;
 use RavenDB\Documents\Indexes\Vector\VectorEmbeddingType;
+use RavenDB\Documents\Indexes\Vector\VectorOptions;
+use RavenDB\Documents\Operations\Indexes\GetIndexesOperation;
+use RavenDB\Documents\Operations\Indexes\PutIndexesOperation;
 use RavenDB\Documents\Queries\Vector\VectorFieldFactoryInterface;
 use RavenDB\Documents\Queries\Vector\VectorFieldValueFactoryInterface;
 use RavenDB\Documents\Queries\Vector\VectorQuantizer;
@@ -139,6 +147,66 @@ class RavenDB_22076Test extends RemoteTestBase
             } finally {
                 $session->close();
             }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testRqlGenerationForTaskQuantizationAndDocumentEmbeddings(): void
+    {
+        $cases = [
+            "from 'Users' where vector.search(embedding.text_i8(TextField,ai.task('ai-task-identifier')), \$p0)" =>
+                fn(DocumentQueryInterface $q) => $q->vectorSearch(fn($f) => $f->withText("TextField")->usingTask("ai-task-identifier")->targetQuantization(VectorEmbeddingType::int8()), fn($v) => $v->byText("aaaa")),
+            "from 'Users' where vector.search(Vector, embedding.forDoc(\$p0))" =>
+                fn(DocumentQueryInterface $q) => $q->vectorSearch(fn($f) => $f->withField("Vector"), fn($v) => $v->forDocument("items/1-A")),
+            "from 'Users' where vector.search(embedding.text(Name), embedding.forDoc(\$p0))" =>
+                fn(DocumentQueryInterface $q) => $q->vectorSearch(fn($f) => $f->withText("Name"), fn($v) => $v->forDocument("items/1-A")),
+        ];
+
+        $store = $this->getDocumentStore("t13_vector_rql");
+        try {
+            $session = $store->openSession();
+            try {
+                foreach ($cases as $expected => $build) {
+                    $this->assertEquals($expected, $build($session->advanced()->documentQuery(User::class))->toString());
+                }
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testVectorIndexDefinitionRoundTripsWithoutDifferences(): void
+    {
+        if (!TestRunGuard::isServerVersionAtLeast(7, 0)) {
+            $this->markTestSkipped("Vector search requires RavenDB 7.0 or later.");
+        }
+
+        $store = $this->getDocumentStore("t13_vector_index");
+        try {
+            $vector = new VectorOptions();
+            $vector->setDestinationEmbeddingType(VectorEmbeddingType::binary());
+            $vector->setSourceEmbeddingType(VectorEmbeddingType::binary());
+            $vector->setDimensions(1);
+
+            $fieldOptions = new IndexFieldOptions();
+            $fieldOptions->setVector($vector);
+
+            $localDefinition = new IndexDefinition();
+            $localDefinition->setName("Vector");
+            $localDefinition->setMaps(["from doc in docs.Vector\nselect new \n{\n    vec = CreateVector(doc.Vector)\n}\n"]);
+            $localDefinition->setFields(["Vec" => $fieldOptions]);
+            $configuration = new IndexConfiguration();
+            $configuration[Indexes::INDEXING_STATIC_SEARCH_ENGINE_TYPE] = "Corax";
+            $localDefinition->setConfiguration($configuration);
+
+            $store->maintenance()->send(new PutIndexesOperation($localDefinition));
+
+            $definitionFromServer = $store->maintenance()->send(new GetIndexesOperation(0, 1))[0];
+
+            $this->assertEquals(IndexDefinitionCompareDifferences::NONE, $localDefinition->compare($definitionFromServer));
         } finally {
             $store->close();
         }

@@ -2,7 +2,12 @@
 
 namespace tests\RavenDB\Test\Server\Documents\AI\Agents;
 
+use RavenDB\Constants\DocumentsCollections;
+use RavenDB\Constants\DocumentsMetadata;
+use RavenDB\Documents\Commands\PutDocumentCommand;
+use RavenDB\Documents\DocumentStoreInterface;
 use RavenDB\Documents\Operations\AI\Agents\AddOrUpdateAiAgentOperation;
+use RavenDB\Documents\Operations\AI\Agents\AiConversationDetailLevel;
 use RavenDB\Documents\Operations\AI\Agents\AiAgentChatTrimmingConfiguration;
 use RavenDB\Documents\Operations\AI\Agents\AiAgentHistoryConfiguration;
 use RavenDB\Documents\Operations\AI\Agents\AiAgentParameter;
@@ -141,6 +146,106 @@ class AiAgentOperationsTest extends AiAgentTestBase
         } finally {
             $store->close();
         }
+    }
+
+    public function testCanGetConversationMessagesDetailedView(): void
+    {
+        $this->skipIfServerIsOlderThan72("The conversation messages endpoint");
+
+        $store = $this->getDocumentStore("t13_ai_conversations");
+        try {
+            self::storeConversation($store, "chats/1", "Hello, how are you?");
+
+            $options = new GetConversationMessagesOptions("chats/1");
+            $options->setDetailLevel(AiConversationDetailLevel::detailed());
+            $options->setPageSize(50);
+            $result = $store->ai()->getConversationMessages($options);
+
+            $this->assertNotNull($result);
+            $this->assertEquals("chats/1", $result->getConversationId());
+            $this->assertEquals("test-agent", $result->getAgent());
+            $this->assertNotNull($result->getTotalUsage());
+
+            $messages = $result->getMessages()->getArrayCopy();
+            $this->assertCount(3, $messages);
+            $this->assertTrue($messages[0]->getRole()->isSystem());
+            $this->assertTrue($messages[1]->getRole()->isUser());
+            $this->assertEquals("Hello, how are you?", $messages[1]->getContent());
+            $this->assertTrue($messages[2]->getRole()->isAssistant());
+
+            for ($i = 1; $i < count($messages); $i++) {
+                $this->assertGreaterThan($messages[$i - 1]->getTimestamp(), $messages[$i]->getTimestamp());
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanGetConversationMessagesSimpleView(): void
+    {
+        $this->skipIfServerIsOlderThan72("The conversation messages endpoint");
+
+        $store = $this->getDocumentStore("t13_ai_conversations");
+        try {
+            self::storeConversation($store, "chats/2", "What is the weather?");
+
+            $options = new GetConversationMessagesOptions("chats/2");
+            $options->setDetailLevel(AiConversationDetailLevel::simple());
+            $options->setPageSize(50);
+            $result = $store->ai()->getConversationMessages($options);
+
+            $this->assertNotNull($result);
+            $this->assertNotEmpty($result->getMessages());
+            foreach ($result->getMessages() as $message) {
+                $this->assertTrue($message->getRole()->isUser() || $message->getRole()->isAssistant());
+                $this->assertNotNull($message->getContent());
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testGetConversationMessagesByIdReturnsTheLatestMessages(): void
+    {
+        $this->skipIfServerIsOlderThan72("The conversation messages endpoint");
+
+        $store = $this->getDocumentStore("t13_ai_conversations");
+        try {
+            self::storeConversation($store, "chats/7", "Hello!");
+
+            $result = $store->ai()->getConversationMessages("chats/7");
+
+            $this->assertNotNull($result);
+            $this->assertEquals("chats/7", $result->getConversationId());
+            $this->assertNotEmpty($result->getMessages());
+        } finally {
+            $store->close();
+        }
+    }
+
+    private static function storeConversation(DocumentStoreInterface $store, string $conversationId, string $userPrompt): void
+    {
+        $usage = ["PromptTokens" => 10, "CompletionTokens" => 5, "TotalTokens" => 15, "CachedTokens" => 0, "ReasoningTokens" => 0];
+        $conversation = [
+            "Agent" => "test-agent",
+            "Parameters" => null,
+            "Messages" => [
+                ["role" => "system", "content" => "You are a helpful test assistant.", "date" => "2026-01-01T10:00:00.0000000Z"],
+                ["role" => "user", "content" => $userPrompt, "date" => "2026-01-01T10:00:01.0000000Z"],
+                ["role" => "assistant", "content" => ["Answer" => "Fine"], "date" => "2026-01-01T10:00:02.0000000Z", "usage" => $usage],
+            ],
+            "LinkedConversations" => [],
+            "TotalUsage" => $usage,
+            "OpenActionCalls" => new \stdClass(),
+            "LastMessageAt" => "2026-01-01T10:00:02.0000000Z",
+            "CreatedAt" => "2026-01-01T10:00:00.0000000Z",
+            "Expires" => null,
+            "RemainingToolIterations" => 16,
+            "SubConversationIds" => [],
+            DocumentsMetadata::KEY => [DocumentsMetadata::COLLECTION => DocumentsCollections::AI_AGENT_CONVERSATION_COLLECTION],
+        ];
+
+        $store->getRequestExecutor()->execute(new PutDocumentCommand($conversationId, null, $conversation));
     }
 
     public function testGetConversationMessagesOptionsAreValidated(): void
