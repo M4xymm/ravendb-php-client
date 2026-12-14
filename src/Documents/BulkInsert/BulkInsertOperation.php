@@ -343,7 +343,7 @@ class BulkInsertOperation
                 $operationId,
                 $body,
                 $nodeTag,
-                $this->options->isUseCompression(),
+                $this->options->getCompressionLevel(),
                 $this->options->isSkipOverwriteIfUnchanged()
             ));
         } catch (Throwable $e) {

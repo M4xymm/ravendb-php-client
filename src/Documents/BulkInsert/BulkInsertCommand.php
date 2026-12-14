@@ -11,17 +11,26 @@ class BulkInsertCommand extends VoidRavenCommand
 {
     private int $id;
     private string $body;
-    private bool $useCompression;
+    private CompressionLevel $compressionLevel;
     private bool $skipOverwriteIfUnchanged;
 
-    public function __construct(int $id, string $body, ?string $nodeTag, bool $useCompression = false, bool $skipOverwriteIfUnchanged = false)
-    {
+    public function __construct(
+        int $id,
+        string $body,
+        ?string $nodeTag,
+        CompressionLevel|bool $compressionLevel = CompressionLevel::NoCompression,
+        bool $skipOverwriteIfUnchanged = false
+    ) {
         parent::__construct();
 
         $this->id = $id;
         $this->body = $body;
         $this->selectedNodeTag = $nodeTag;
-        $this->useCompression = $useCompression;
+        $this->compressionLevel = match ($compressionLevel) {
+            true => CompressionLevel::Fastest,
+            false => CompressionLevel::NoCompression,
+            default => $compressionLevel,
+        };
         $this->skipOverwriteIfUnchanged = $skipOverwriteIfUnchanged;
     }
 
@@ -37,9 +46,10 @@ class BulkInsertCommand extends VoidRavenCommand
         $headers = ['Content-Type' => 'application/json; charset=utf-8'];
         $body = $this->body;
 
-        if ($this->useCompression) {
+        $gzipLevel = $this->compressionLevel->gzipLevel();
+        if ($gzipLevel !== null) {
             $headers['Content-Encoding'] = 'gzip';
-            $body = gzencode($body);
+            $body = gzencode($body, $gzipLevel);
         }
 
         return new HttpRequest($this->createUrl($serverNode), HttpRequest::POST, [

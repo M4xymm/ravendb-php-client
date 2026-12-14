@@ -3,6 +3,7 @@
 namespace tests\RavenDB\Test\Client\BulkInsert;
 
 use RavenDB\Documents\BulkInsert\BulkInsertOptions;
+use RavenDB\Documents\BulkInsert\CompressionLevel;
 use RavenDB\Exceptions\Documents\BulkInsert\BulkInsertAbortedException;
 use RavenDB\Exceptions\UnsupportedOperationException;
 use RavenDB\Json\MetadataAsDictionary;
@@ -13,20 +14,22 @@ class BulkInsertsTest extends RemoteTestBase
 {
     public function testSimpleBulkInsertShouldWork(): void
     {
-        $this->bulkInsertTest(false);
+        $options = new BulkInsertOptions();
+        $options->setCompressionLevel(CompressionLevel::NoCompression);
+        $this->bulkInsertTest($options);
     }
 
     public function testSimpleBulkInsertShouldWorkCompressed(): void
     {
-        $this->bulkInsertTest(true);
+        $options = new BulkInsertOptions();
+        $this->assertSame(CompressionLevel::Fastest, $options->getCompressionLevel());
+        $this->bulkInsertTest($options);
     }
 
-    private function bulkInsertTest(bool $useCompression): void
+    private function bulkInsertTest(BulkInsertOptions $options): void
     {
         $store = $this->getDocumentStore();
         try {
-            $options = new BulkInsertOptions();
-            $options->setUseCompression($useCompression);
 
             $bulkInsert = $store->bulkInsert(null, $options);
             foreach (["John Doe", "Jane Doe", "Mega John", "Mega Jane"] as $name) {
