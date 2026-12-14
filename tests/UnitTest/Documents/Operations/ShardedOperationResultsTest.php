@@ -11,6 +11,8 @@ use RavenDB\Documents\Operations\Backups\Sharding\ShardedRestoreSettings;
 use RavenDB\Documents\Operations\Backups\Sharding\SingleShardRestoreSetting;
 use RavenDB\Documents\Operations\Backups\ShardNodeBackupResult;
 use RavenDB\Documents\Operations\OperationState;
+use RavenDB\Documents\Smuggler\Counts;
+use RavenDB\Documents\Smuggler\CountsWithSkippedCountAndLastEtagAndAttachments;
 use RavenDB\Documents\Smuggler\ShardedSmugglerProgress;
 use RavenDB\Documents\Smuggler\ShardedSmugglerResult;
 use RavenDB\Documents\Smuggler\ShardNodeSmugglerResult;
@@ -138,8 +140,14 @@ class ShardedOperationResultsTest extends TestCase
 
     public function testShardedProgressFillCopiesShardProgress(): void
     {
+        $documents = new CountsWithSkippedCountAndLastEtagAndAttachments();
+        $documents->setReadCount(9);
+        $snapshot = new Counts();
+        $snapshot->setReadCount(1);
+
         $shardResult = new BackupResult();
-        $shardResult->setLocalBackup(null);
+        $shardResult->setDocuments($documents);
+        $shardResult->setSnapshotBackup($snapshot);
         $shardProgress = $shardResult->getProgress();
 
         $progress = new ShardedBackupProgress();
@@ -147,8 +155,8 @@ class ShardedOperationResultsTest extends TestCase
 
         $this->assertSame(3, $progress->getShardNumber());
         $this->assertSame('C', $progress->getNodeTag());
-        $this->assertSame($shardProgress->getDocuments(), $progress->getDocuments());
-        $this->assertSame($shardProgress->getSnapshotBackup(), $progress->getSnapshotBackup());
+        $this->assertSame(9, $progress->getDocuments()->getReadCount());
+        $this->assertSame(1, $progress->getSnapshotBackup()->getReadCount());
     }
 
     public function testOperationStateParsesSmugglerBackupAndRestoreResults(): void
