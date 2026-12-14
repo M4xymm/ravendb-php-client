@@ -3,9 +3,13 @@
 namespace tests\RavenDB\Test\Client\Streaming;
 
 use DateTime;
+use RavenDB\Documents\Commands\QueryStreamCommand;
+use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\DocumentStoreInterface;
+use RavenDB\Documents\Queries\IndexQuery;
 use RavenDB\Documents\Indexes\AbstractIndexCreationTask;
 use RavenDB\Documents\Session\StreamQueryStatistics;
+use RavenDB\Http\ServerNode;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
 use tests\RavenDB\Test\Client\Streaming\_QueryStreamingTest\Dog;
@@ -14,6 +18,24 @@ use tests\RavenDB\Test\Client\Streaming\_QueryStreamingTest\Users_ByName_Without
 
 class QueryStreamingTest extends RemoteTestBase
 {
+    public function testQueryStreamUrlCarriesFormatAndTag(): void
+    {
+        $node = new ServerNode();
+        $node->setUrl('http://127.0.0.1:8080');
+        $node->setDatabase('db1');
+        $base = 'http://127.0.0.1:8080/databases/db1/streams/queries';
+
+        $untagged = new IndexQuery('from Users');
+        $tagged = new IndexQuery('from Users');
+        $tagged->setTag('my tag');
+        $conventions = new DocumentConventions();
+
+        $this->assertEquals($base, (new QueryStreamCommand($conventions, $untagged))->createUrl($node));
+        $this->assertEquals($base . '?format=csv', (new QueryStreamCommand($conventions, $untagged, 'csv'))->createUrl($node));
+        $this->assertEquals($base . '?tag=my%20tag', (new QueryStreamCommand($conventions, $tagged))->createUrl($node));
+        $this->assertEquals($base . '?format=csv&tag=my%20tag', (new QueryStreamCommand($conventions, $tagged, 'csv'))->createUrl($node));
+    }
+
     public function testCanStreamQueryResults_Lucene(): void
     {
         $this->canStreamQueryResults(new Users_ByName());
