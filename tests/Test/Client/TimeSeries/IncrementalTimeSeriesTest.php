@@ -10,10 +10,16 @@ use RavenDB\Documents\Operations\TimeSeries\GetTimeSeriesOperation;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesDetails;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesRange;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesRangeResult;
+use RavenDB\Documents\Operations\TimeSeries\TimeSeriesConfiguration;
+use RavenDB\Documents\Queries\TimeSeries\TimeSeriesRawResult;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Utils\DateUtils;
+use RavenDB\ServerWide\GetDatabaseRecordOperation;
+use tests\RavenDB\Infrastructure\Entity\Company;
 use tests\RavenDB\Infrastructure\Entity\User;
+use tests\RavenDB\RavenTestHelper;
 use tests\RavenDB\RemoteTestBase;
+use tests\RavenDB\Test\Client\TimeSeries\_TimeSeriesTypedSessionTest\StockPrice;
 
 class IncrementalTimeSeriesTest extends RemoteTestBase
 {
@@ -177,6 +183,68 @@ class IncrementalTimeSeriesTest extends RemoteTestBase
             $this->assertEquals(10, $values->getTotalResults());
             foreach ($values->getEntries() as $entry) {
                 $this->assertCount(1, $entry->getNodeValues());
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanQueryIncrementalTimeSeriesUsingNamedValues(): void
+    {
+        $tsName = Headers::INCREMENTAL_TIME_SERIES_PREFIX . "StockPrices";
+        $store = $this->getDocumentStore("ts_c_inc_named_values");
+        try {
+            $store->timeSeries()->register(Company::class, StockPrice::class, $tsName);
+
+            /** @var TimeSeriesConfiguration $updated */
+            $updated = $store->maintenance()->server()->send(new GetDatabaseRecordOperation($store->getDatabase()))->getTimeSeries();
+            $this->assertEquals(["open", "close", "high", "low", "volume"], $updated->getNames("companies", $tsName));
+
+            $baseline = RavenTestHelper::utcToday();
+
+            $session = $store->openSession();
+            try {
+                $session->store(new Company(), "companies/1");
+                $tsf = $session->incrementalTypedTimeSeriesFor(StockPrice::class, "companies/1", $tsName);
+                for ($i = 0; $i < 10; $i++) {
+                    $rand = mt_rand(1, 9) / 10.0;
+                    $add = $i % 2 == 0 ? $rand : -$rand;
+
+                    $sp = new StockPrice();
+                    $sp->setOpen(45.37 + $add);
+                    $sp->setClose(45.72 + $add);
+                    $sp->setHigh(45.99 + $add);
+                    $sp->setLow(45.21 + $add);
+                    $sp->setVolume(719.636 + $add);
+                    $tsf->increment(DateUtils::addHours($baseline, $i), $sp);
+                }
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                /** @var TimeSeriesRawResult $result */
+                $result = $session->advanced()->rawQuery(TimeSeriesRawResult::class,
+                    "declare timeseries out(c) {\n" .
+                    "    from c.'INC:StockPrices'\n" .
+                    "    between \$start and \$end\n" .
+                    "    where high > 45.99\n" .
+                    "}\n" .
+                    "from Companies as c\n" .
+                    "where id() == 'companies/1'\n" .
+                    "select out(c)")
+                    ->addParameter("start", DateUtils::addDays($baseline, -1))
+                    ->addParameter("end", DateUtils::addDays($baseline, 1))
+                    ->first();
+
+                $this->assertEquals(5, $result->getCount());
+                foreach ($result->asTypedResult(StockPrice::class)->getResults() as $entry) {
+                    $this->assertGreaterThan(45.99, $entry->getValue()->getHigh());
+                }
+            } finally {
+                $session->close();
             }
         } finally {
             $store->close();

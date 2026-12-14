@@ -2183,6 +2183,186 @@ class TimeSeriesIncludesTest extends RemoteTestBase
         }
     }
 
+    public function testRawQueryIncludeTimeSeriesWithParameter(): void
+    {
+        $store = $this->getDocumentStore("ts_c_raw_include_param");
+        try {
+            $baseLine = RavenTestHelper::utcToday();
+
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setName("Oren");
+                $session->store($user, "users/ayende");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $tsf = $session->timeSeriesFor("users/ayende", "Heartrate");
+                for ($i = 0; $i < 360; $i++) {
+                    $tsf->append(DateUtils::addSeconds($baseLine, $i * 10), 67, "watches/fitbit");
+                }
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $result = $session->advanced()->rawQuery(User::class, "from Users include timeseries('Heartrate', \$start, \$end)")
+                    ->addParameter("start", $baseLine)
+                    ->addParameter("end", DateUtils::addHours($baseLine, 1))
+                    ->toList();
+
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+                $this->assertEquals("Oren", $result[0]->getName());
+
+                $vals = $session->timeSeriesFor("users/ayende", "Heartrate")
+                    ->get($baseLine, DateUtils::addMinutes($baseLine, 30));
+
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+
+                $this->assertCount(181, $vals);
+                $this->assertEquals($baseLine, $vals[0]->getTimestamp());
+                $this->assertEquals("watches/fitbit", $vals[0]->getTag());
+                $this->assertEquals(67, $vals[0]->getValues()[0]);
+                $this->assertEquals(DateUtils::addMinutes($baseLine, 30), $vals[180]->getTimestamp());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testAsyncSessionLoadWithIncludeTimeSeries_LastRangeByTime(): void
+    {
+        $store = $this->getDocumentStore("ts_c_last_range_by_time");
+        try {
+            $baseLine = DateUtils::ensureMilliseconds(new DateTime());
+            $this->storeOrderWithHeartrate($store, $baseLine);
+
+            $session = $store->openSession();
+            try {
+                $order = $session->load(Order::class, "orders/1-A",
+                    function ($i) {
+                        $i->includeDocuments("company")
+                            ->includeTimeSeriesByRange("Heartrate", TimeSeriesRangeType::last(), TimeValue::ofMinutes(10));
+                    });
+
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+
+                $company = $session->load(Company::class, $order->getCompany());
+
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+                $this->assertEquals("HR", $company->getName());
+
+                $this->assertHeartrateLastTenMinutes($session, $order, $baseLine);
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanLoadWithIncludeTimeSeriesRange_ByLastTimeAndFromTo(): void
+    {
+        $store = $this->getDocumentStore("ts_c_last_time_and_from_to");
+        try {
+            $baseLine = DateUtils::ensureMilliseconds(new DateTime());
+            $this->storeOrderWithHeartrate($store, $baseLine, function (DocumentSessionInterface $session) use ($baseLine) {
+                $session->timeSeriesFor("orders/1-A", "Speedrate")
+                    ->append(DateUtils::addMinutes($baseLine, -15), 6, "watches/bitfit");
+            });
+
+            $session = $store->openSession();
+            try {
+                $order = $session->load(Order::class, "orders/1-A",
+                    function ($i) use ($baseLine) {
+                        $i->includeDocuments("company")
+                            ->includeTimeSeriesByRange("Heartrate", TimeSeriesRangeType::last(), TimeValue::ofMinutes(10))
+                            ->includeTimeSeries("Speedrate", null, DateUtils::addMinutes($baseLine, -11));
+                    });
+
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+
+                $company = $session->load(Company::class, $order->getCompany());
+
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+                $this->assertEquals("HR", $company->getName());
+
+                $this->assertHeartrateLastTenMinutes($session, $order, $baseLine);
+
+                $values2 = $session->timeSeriesFor($order, "Speedrate")
+                    ->get(DateUtils::addMinutes($baseLine, -15), DateUtils::addMinutes($baseLine, -11));
+
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+
+                $this->assertCount(1, $values2);
+                $this->assertEquals([6], $values2[0]->getValues());
+                $this->assertEquals("watches/bitfit", $values2[0]->getTag());
+                $this->assertEquals(DateUtils::addMinutes($baseLine, -15), $values2[0]->getTimestamp());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function storeOrderWithHeartrate($store, DateTime $baseLine, ?callable $extra = null): void
+    {
+        $session = $store->openSession();
+        try {
+            $company = new Company();
+            $company->setName("HR");
+            $session->store($company, "companies/1-A");
+
+            $order = new Order();
+            $order->setCompany("companies/1-A");
+            $session->store($order, "orders/1-A");
+
+            $tsf = $session->timeSeriesFor("orders/1-A", "Heartrate");
+            $tsf->append($baseLine, 67, "watches/apple");
+            $tsf->append(DateUtils::addMinutes($baseLine, -5), 64, "watches/apple");
+            $tsf->append(DateUtils::addMinutes($baseLine, -10), 65, "watches/fitbit");
+
+            if ($extra != null) {
+                $extra($session);
+            }
+
+            $session->saveChanges();
+        } finally {
+            $session->close();
+        }
+    }
+
+    private function assertHeartrateLastTenMinutes(DocumentSessionInterface $session, Order $order, DateTime $baseLine): void
+    {
+        $values = $session->timeSeriesFor($order, "Heartrate")
+            ->get(DateUtils::addMinutes($baseLine, -10), null);
+
+        $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+
+        $this->assertCount(3, $values);
+
+        $this->assertEquals([65], $values[0]->getValues());
+        $this->assertEquals("watches/fitbit", $values[0]->getTag());
+        $this->assertEquals(DateUtils::addMinutes($baseLine, -10), $values[0]->getTimestamp());
+
+        $this->assertEquals([64], $values[1]->getValues());
+        $this->assertEquals("watches/apple", $values[1]->getTag());
+        $this->assertEquals(DateUtils::addMinutes($baseLine, -5), $values[1]->getTimestamp());
+
+        $this->assertEquals([67], $values[2]->getValues());
+        $this->assertEquals("watches/apple", $values[2]->getTag());
+        $this->assertEquals($baseLine, $values[2]->getTimestamp());
+    }
+
     private function assertTimeSeriesTagsInRange($session, User $user, ?DateTime $from, ?DateTime $to, array $expectedTags): void
     {
         for ($t = 1; $t <= 3; $t++) {

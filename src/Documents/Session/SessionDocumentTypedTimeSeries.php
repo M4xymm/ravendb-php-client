@@ -5,6 +5,7 @@ namespace RavenDB\Documents\Session;
 use RavenDB\Documents\Session\Operations\TimeSeriesStreamOperation;
 use RavenDB\Type\Duration;
 use Generator;
+use DateTime;
 use DateTimeInterface;
 use RavenDB\Documents\Session\TimeSeries\TimeSeriesEntry;
 use RavenDB\Documents\Session\TimeSeries\TimeSeriesEntryArray;
@@ -52,6 +53,14 @@ class SessionDocumentTypedTimeSeries extends SessionTimeSeriesBase
     {
         $values = TimeSeriesValuesHelper::getValues(get_class($entry), $entry);
         parent::append($timestamp, $values, $tag);
+    }
+
+    public function increment(?DateTime $timestamp, mixed $values): void
+    {
+        if (is_object($values)) {
+            $values = TimeSeriesValuesHelper::getValues(get_class($values), $values);
+        }
+        parent::increment($timestamp, $values);
     }
 
     public function appendEntry(TypedTimeSeriesEntry $entry): void
