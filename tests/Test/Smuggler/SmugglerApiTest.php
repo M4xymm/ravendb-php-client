@@ -424,7 +424,7 @@ class SmugglerApiTest extends RemoteTestBase
             $node = new ServerNode();
             $node->setUrl('http://node');
             $request = $operation->getCommand($store->getConventions())->createRequest($node);
-            $body = $request->getOptions()['json'];
+            $body = json_decode($request->getOptions()['body'], true);
 
             $this->assertEquals('POST', $request->getMethod());
             $this->assertEquals('http://node/admin/migrate/offline', $request->getUrl());

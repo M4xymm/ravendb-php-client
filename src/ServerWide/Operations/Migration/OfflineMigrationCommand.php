@@ -9,6 +9,7 @@ use RavenDB\Http\HttpRequest;
 use RavenDB\Http\HttpRequestInterface;
 use RavenDB\Http\RavenCommand;
 use RavenDB\Http\ServerNode;
+use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 
 class OfflineMigrationCommand extends RavenCommand
 {
@@ -41,8 +42,15 @@ class OfflineMigrationCommand extends RavenCommand
 
     public function createRequest(ServerNode $serverNode): HttpRequestInterface
     {
+        $configuration = $this->getMapper()->normalize(
+            $this->configuration,
+            'json',
+            [AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS => true]
+        );
+        $configuration['DatabaseRecord']['Settings'] = $configuration['DatabaseRecord']['Settings'] ?: new \stdClass();
+
         $options = [
-            'json' => $this->getMapper()->normalize($this->configuration, 'json'),
+            'body' => json_encode($configuration, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             'headers' => [
                 'Content-Type' => 'application/json'
             ]
