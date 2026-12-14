@@ -853,6 +853,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
         $this->documentsByEntity->put($info->getEntity(), $info);
         $this->documentsById->add($info);
         $this->includedDocumentsById->remove($info->getId());
+        $this->trackedEntities->tryAdd($info->getId(), $info->getChangeVector());
     }
 
     /**
@@ -1069,7 +1070,9 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
                 $concurrencyCheckMode = ConcurrencyCheckMode::forced();
             }
         } else {
-            if ($changeVector == null) {
+            if (func_num_args() < 3) {
+                $concurrencyCheckMode = ConcurrencyCheckMode::auto();
+            } elseif ($changeVector === null) {
                 $concurrencyCheckMode = ConcurrencyCheckMode::disabled();
             } else {
                 $concurrencyCheckMode = ConcurrencyCheckMode::forced();
