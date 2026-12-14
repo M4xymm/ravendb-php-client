@@ -14,11 +14,16 @@ use RavenDB\Documents\Operations\TimeSeries\TimeSeriesConfiguration;
 use RavenDB\Documents\Queries\Sorting\SorterDefinition;
 use RavenDB\Documents\Queries\Sorting\SorterDefinitionArray;
 use RavenDB\Exceptions\IllegalArgumentException;
+use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Extensions\JsonExtensions;
 use RavenDB\ServerWide\DatabaseLockMode;
 use RavenDB\ServerWide\DatabaseRecord;
 use RavenDB\ServerWide\DatabaseTopology;
 use RavenDB\ServerWide\DocumentsCompressionConfiguration;
+use RavenDB\ServerWide\OrchestratorTopology;
+use RavenDB\ServerWide\Sharding\DatabaseTopologyMap;
+use RavenDB\ServerWide\Sharding\OrchestratorConfiguration;
+use RavenDB\ServerWide\Sharding\ShardingConfiguration;
 use RavenDB\Type\StringList;
 use RavenDB\Utils\StringUtils;
 
@@ -26,6 +31,10 @@ final class DatabaseRecordBuilder implements
     DatabaseRecordBuilderInitializerInterface,
     DatabaseRecordBuilderInterface,
     TopologyConfigurationBuilderInterface,
+    ShardedDatabaseRecordBuilderInterface,
+    ShardedTopologyConfigurationBuilderInterface,
+    OrchestratorTopologyConfigurationBuilderInterface,
+    ShardTopologyConfigurationBuilderInterface,
     EtlConfigurationBuilderInterface,
     ConnectionStringConfigurationBuilderInterface,
     BackupConfigurationBuilderInterface,
@@ -33,6 +42,7 @@ final class DatabaseRecordBuilder implements
     ReplicationConfigurationBuilderInterface
 {
     private DatabaseRecord $databaseRecord;
+    private ?DatabaseTopology $currentTopology = null;
 
     private function __construct()
     {
@@ -51,6 +61,51 @@ final class DatabaseRecordBuilder implements
         }
 
         $this->databaseRecord->setDatabaseName($databaseName);
+        return $this;
+    }
+
+    public function sharded(string $databaseName, Closure $builder): ShardedDatabaseRecordBuilderInterface
+    {
+        if (StringUtils::isBlank($databaseName)) {
+            throw new IllegalArgumentException("DatabaseName cannot be null or empty");
+        }
+
+        $this->databaseRecord->setDatabaseName($databaseName);
+        $this->databaseRecord->setSharding(new ShardingConfiguration());
+        $builder($this);
+
+        if (count($this->databaseRecord->getSharding()->getShards() ?? []) == 0) {
+            throw new IllegalStateException("At least one shard is required. Use 'AddShard' to add a shard to the topology.");
+        }
+
+        return $this;
+    }
+
+    public function orchestrator(OrchestratorTopology|Closure $topologyOrBuilder): ShardedTopologyConfigurationBuilderInterface
+    {
+        if ($topologyOrBuilder instanceof OrchestratorTopology) {
+            $this->orchestratorConfiguration()->setTopology($topologyOrBuilder);
+            return $this;
+        }
+
+        return $this->withCurrentTopology($this->orchestratorTopology(), $topologyOrBuilder);
+    }
+
+    public function addShard(int $shardNumber, DatabaseTopology|Closure $topologyOrBuilder): ShardedTopologyConfigurationBuilderInterface
+    {
+        $sharding = $this->databaseRecord->getSharding();
+        $shards = $sharding->getShards() ?? new DatabaseTopologyMap();
+        if ($shards->offsetExists($shardNumber)) {
+            throw new IllegalArgumentException("Shard " . $shardNumber . " was already added");
+        }
+
+        $topology = $topologyOrBuilder instanceof DatabaseTopology ? $topologyOrBuilder : new DatabaseTopology();
+        if ($topologyOrBuilder instanceof Closure) {
+            $this->withCurrentTopology($topology, $topologyOrBuilder);
+        }
+
+        $shards->offsetSet($shardNumber, $topology);
+        $sharding->setShards($shards);
         return $this;
     }
 
@@ -76,9 +131,13 @@ final class DatabaseRecordBuilder implements
         return $this;
     }
 
-    public function addNode(string $nodeTag): TopologyConfigurationBuilderInterface
+    public function addNode(string $nodeTag): static
     {
-        $topology = $this->topology();
+        if (StringUtils::isBlank($nodeTag)) {
+            throw new IllegalArgumentException("Node tag cannot be null or empty");
+        }
+
+        $topology = $this->currentTopology ?? $this->topology();
         if ($topology->getMembers() == null) {
             $topology->setMembers(new StringList());
         }
@@ -88,7 +147,7 @@ final class DatabaseRecordBuilder implements
 
     public function enableDynamicNodesDistribution(): TopologyConfigurationBuilderInterface
     {
-        $this->topology()->setDynamicNodesDistribution(true);
+        ($this->currentTopology ?? $this->topology())->setDynamicNodesDistribution(true);
         return $this;
     }
 
@@ -359,6 +418,38 @@ final class DatabaseRecordBuilder implements
         }
 
         return $this->databaseRecord->getTopology();
+    }
+
+    private function orchestratorConfiguration(): OrchestratorConfiguration
+    {
+        $sharding = $this->databaseRecord->getSharding();
+        if ($sharding->getOrchestrator() == null) {
+            $sharding->setOrchestrator(new OrchestratorConfiguration());
+        }
+
+        return $sharding->getOrchestrator();
+    }
+
+    private function orchestratorTopology(): OrchestratorTopology
+    {
+        $orchestrator = $this->orchestratorConfiguration();
+        if ($orchestrator->getTopology() == null) {
+            $orchestrator->setTopology(new OrchestratorTopology());
+        }
+
+        return $orchestrator->getTopology();
+    }
+
+    private function withCurrentTopology(DatabaseTopology $topology, Closure $builder): static
+    {
+        $this->currentTopology = $topology;
+        try {
+            $builder($this);
+        } finally {
+            $this->currentTopology = null;
+        }
+
+        return $this;
     }
 
     private function append(?array $items, object|array $item): array

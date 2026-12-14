@@ -15,14 +15,24 @@ use RavenDB\Documents\Queries\Sorting\SorterDefinition;
 use RavenDB\ServerWide\DatabaseRecord;
 use RavenDB\ServerWide\DatabaseRecordWithEtag;
 use RavenDB\ServerWide\DatabaseTopology;
+use RavenDB\Exceptions\IllegalStateException;
+use RavenDB\Exceptions\RavenException;
 use RavenDB\ServerWide\DocumentsCompressionConfiguration;
 use RavenDB\ServerWide\GetDatabaseRecordOperation;
+use RavenDB\ServerWide\OrchestratorTopology;
+use RavenDB\ServerWide\Operations\AddDatabaseNodeOperation;
 use RavenDB\ServerWide\Operations\BackupConfigurationBuilderInterface;
 use RavenDB\ServerWide\Operations\ConnectionStringConfigurationBuilderInterface;
 use RavenDB\ServerWide\Operations\CreateDatabaseOperation;
 use RavenDB\ServerWide\Operations\DatabaseRecordBuilder;
+use RavenDB\ServerWide\Operations\DatabasePutResult;
 use RavenDB\ServerWide\Operations\DatabaseRecordBuilderInitializerInterface;
 use RavenDB\ServerWide\Operations\DeleteDatabasesOperation;
+use RavenDB\ServerWide\Operations\ModifyDatabaseTopologyOperation;
+use RavenDB\ServerWide\Operations\OrchestratorTopologyConfigurationBuilderInterface;
+use RavenDB\ServerWide\Operations\PromoteDatabaseNodeOperation;
+use RavenDB\ServerWide\Operations\ShardedTopologyConfigurationBuilderInterface;
+use RavenDB\ServerWide\Operations\ShardTopologyConfigurationBuilderInterface;
 use RavenDB\ServerWide\Operations\TopologyConfigurationBuilderInterface;
 use RavenDB\Type\Duration;
 use RavenDB\Type\StringArray;
@@ -55,6 +65,84 @@ class RavenDB_19938Test extends RemoteTestBase
         } finally {
             $store->maintenance()->server()->send(new DeleteDatabasesOperation($name, true));
             $store->close();
+        }
+    }
+
+    public function testCanCreateShardedDatabaseViaBuilderAndManageShardNodes(): void
+    {
+        $store = $this->getDocumentStore();
+        $name = $store->getDatabase() . "_sharded";
+        $server = $store->maintenance()->server();
+        try {
+            /** @var DatabasePutResult $putResult */
+            $putResult = $server->send(new CreateDatabaseOperation(fn(DatabaseRecordBuilderInitializerInterface $builder) => $builder
+                ->sharded($name, fn(ShardedTopologyConfigurationBuilderInterface $topology) => $topology
+                    ->addShard(0, new DatabaseTopology())
+                    ->addShard(1, new DatabaseTopology()))
+            ));
+            $this->assertTrue($putResult->isShardsDefined());
+
+            /** @var DatabaseRecordWithEtag $record */
+            $record = $server->send(new GetDatabaseRecordOperation($name));
+            $this->assertTrue($record->isSharded());
+            $this->assertCount(2, $record->getSharding()->getShards());
+
+            $shardTopology = $record->getSharding()->getShards()[0];
+            $node = $shardTopology->getMembers()[0];
+
+            $modifyResult = $server->send(new ModifyDatabaseTopologyOperation($name, $shardTopology, 0));
+            $this->assertGreaterThan(0, $modifyResult->getRaftCommandIndex());
+
+            $promoteResult = $server->send(new PromoteDatabaseNodeOperation($name, $node, 0));
+            $this->assertGreaterThan(0, $promoteResult->getRaftCommandIndex());
+
+            try {
+                $server->send(new AddDatabaseNodeOperation($name, $node, 0));
+                $this->fail("Expected the server to reject a node that already hosts the shard");
+            } catch (RavenException $e) {
+                $this->assertStringContainsString("Can't add node", $e->getMessage());
+            }
+        } finally {
+            $server->send(new DeleteDatabasesOperation($name, true));
+            $store->close();
+        }
+    }
+
+    public function testSharded(): void
+    {
+        $topology = new DatabaseTopology();
+        $topology->setMembers(StringList::fromArray(["B", "C"]));
+        $record = $this->createDatabaseRecord(fn($builder) => $builder->sharded("DB1", fn(ShardedTopologyConfigurationBuilderInterface $sharded) => $sharded
+            ->addShard(0, fn(ShardTopologyConfigurationBuilderInterface $shard) => $shard->addNode("A"))
+            ->addShard(1, $topology)
+            ->addShard(2, fn(ShardTopologyConfigurationBuilderInterface $shard) => $shard->addNode("C")->addNode("A"))));
+
+        $shards = $record->getSharding()->getShards();
+        $this->assertSame("DB1", $record->getDatabaseName());
+        $this->assertSame(["A"], $shards[0]->getMembers()->getArrayCopy());
+        $this->assertSame(["B", "C"], $shards[1]->getMembers()->getArrayCopy());
+        $this->assertSame(["C", "A"], $shards[2]->getMembers()->getArrayCopy());
+        $this->assertNull($record->getTopology());
+
+        $orchestrator = new OrchestratorTopology();
+        $orchestrator->setMembers(StringList::fromArray(["A"]));
+        $record = $this->createDatabaseRecord(fn($builder) => $builder->sharded("DB1", fn(ShardedTopologyConfigurationBuilderInterface $sharded) => $sharded
+            ->orchestrator($orchestrator)
+            ->addShard(1, new DatabaseTopology())));
+        $this->assertSame(["A"], $record->getSharding()->getOrchestrator()->getTopology()->getMembers()->getArrayCopy());
+
+        $record = $this->createDatabaseRecord(fn($builder) => $builder->sharded("DB1", fn(ShardedTopologyConfigurationBuilderInterface $sharded) => $sharded
+            ->orchestrator(fn(OrchestratorTopologyConfigurationBuilderInterface $orchestrator) => $orchestrator->addNode("B")->addNode("C"))
+            ->addShard(1, new DatabaseTopology())));
+        $this->assertSame(["B", "C"], $record->getSharding()->getOrchestrator()->getTopology()->getMembers()->getArrayCopy());
+        $this->assertEmpty($record->getSharding()->getShards()[1]->getMembers());
+
+        try {
+            $this->createDatabaseRecord(fn($builder) => $builder->sharded("DB1", fn(ShardedTopologyConfigurationBuilderInterface $sharded) => $sharded
+                ->orchestrator($orchestrator)));
+            $this->fail("Expected a sharded record without shards to be rejected");
+        } catch (IllegalStateException $e) {
+            $this->assertSame("At least one shard is required. Use 'AddShard' to add a shard to the topology.", $e->getMessage());
         }
     }
 
