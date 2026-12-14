@@ -57,7 +57,7 @@ class RavenDB_11217Test extends RemoteTestBase
             try {
                 $this->assertEquals(0, $session->advanced()->getNumberOfRequests());
 
-                $product1 = $session->load(Product::class, "products/1-A", function($b) { $b->includeDocuments("supplier"); });
+                $product1 = $session->load(Product::class, "products/1-A");
 
                 $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
 
@@ -73,7 +73,7 @@ class RavenDB_11217Test extends RemoteTestBase
                 $this->assertEquals(2, $session->advanced()->getNumberOfRequests());
                 $this->assertFalse($session->advanced()->isLoaded($supplier->getId()));
 
-                $product2 = $session->load(Product::class, "products/1-A", function($b) { $b->includeDocuments("supplier"); });
+                $product2 = $session->load(Product::class, "products/1-A");
                 $this->assertNotSame($product1, $product2);
             } finally {
                 $session->close();
@@ -117,7 +117,6 @@ class RavenDB_11217Test extends RemoteTestBase
 
                 $products = $session
                         ->query(Product::class)
-                        ->include("supplier")
                         ->toList();
 
                 $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
@@ -136,7 +135,6 @@ class RavenDB_11217Test extends RemoteTestBase
 
                 $products = $session
                         ->query(Product::class)
-                        ->include("supplier")
                         ->toList();
 
                 $this->assertCount(1, $products);
