@@ -1070,7 +1070,9 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
                 $concurrencyCheckMode = ConcurrencyCheckMode::forced();
             }
         } else {
-            if ($changeVector === null) {
+            if (func_num_args() < 3) {
+                $concurrencyCheckMode = ConcurrencyCheckMode::auto();
+            } elseif ($changeVector === null) {
                 $concurrencyCheckMode = ConcurrencyCheckMode::disabled();
             } else {
                 $concurrencyCheckMode = ConcurrencyCheckMode::forced();

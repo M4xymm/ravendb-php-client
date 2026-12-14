@@ -34,6 +34,26 @@ class OptimisticConcurrencyTest extends RemoteTestBase
         $this->fail("Expected ConcurrencyException");
     }
 
+    public function testStoreShouldThrowExceptionIfDocExistsAndOptimisticConcurrencyIsEnabled(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            self::storeFoo($store);
+
+            $session = $store->openSession();
+            try {
+                $session->advanced()->setUseOptimisticConcurrency(true);
+                $session->store(new Foo("Two"), self::FOO_ID);
+
+                $this->assertSaveChangesThrowsConcurrencyException($session);
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
     public static function invalidChangeVectors(): array
     {
         return [
