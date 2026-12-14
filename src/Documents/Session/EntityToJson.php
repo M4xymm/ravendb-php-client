@@ -284,7 +284,7 @@ class EntityToJson
         }
     }
 
-    private function registerMissingProperties(object $entity, array $document): void
+    public function registerMissingProperties(object $entity, array $document): void
     {
         $entityProperties = $this->session->getConventions()->getEntityMapper()->normalize($entity);
         $missing = array_diff_key($document, $entityProperties, [DocumentsMetadata::KEY => null]);

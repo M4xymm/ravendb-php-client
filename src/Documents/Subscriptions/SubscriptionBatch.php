@@ -112,7 +112,7 @@ class SubscriptionBatch
         }
 
         foreach ($this->includes as $include) {
-            $session->registerIncludes($include);
+            $session->registerIncludes($include, true);
         }
 
         foreach ($this->counterIncludes as $counterInclude) {
@@ -138,6 +138,10 @@ class SubscriptionBatch
             $documentInfo->setNewDocument(false);
 
             $session->registerExternalLoadedIntoTheSession($documentInfo);
+
+            if ($session->getConventions()->isPreserveDocumentPropertiesNotFoundOnModel()) {
+                $session->getEntityToJson()->registerMissingProperties($item->getResult(), $item->getRawResult());
+            }
         }
     }
 
