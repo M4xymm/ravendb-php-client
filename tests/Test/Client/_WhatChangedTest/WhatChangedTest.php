@@ -10,13 +10,11 @@ use tests\RavenDB\RemoteTestBase;
 
 class WhatChangedTest extends RemoteTestBase
 {
-    private bool $preserveDocumentPropertiesNotFoundOnModel = false;
+    private bool $preserveDocumentPropertiesNotFoundOnModel = true;
 
     protected function customizeStore(DocumentStore &$store): void
     {
-        if ($this->preserveDocumentPropertiesNotFoundOnModel) {
-            $store->getConventions()->setPreserveDocumentPropertiesNotFoundOnModel(true);
-        }
+        $store->getConventions()->setPreserveDocumentPropertiesNotFoundOnModel($this->preserveDocumentPropertiesNotFoundOnModel);
     }
 
     public function testWhatChangedPreservesDocumentPropertiesNotFoundOnModel(): void
@@ -100,6 +98,7 @@ class WhatChangedTest extends RemoteTestBase
 
     public function testWhatChangedRemovedField(): void
     {
+        $this->preserveDocumentPropertiesNotFoundOnModel = false;
         $store = $this->getDocumentStore();
         try {
 
@@ -139,6 +138,7 @@ class WhatChangedTest extends RemoteTestBase
 
     public function testWhatChangedChangeField(): void
     {
+        $this->preserveDocumentPropertiesNotFoundOnModel = false;
         $store = $this->getDocumentStore();
         try {
 

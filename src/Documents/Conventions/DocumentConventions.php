@@ -74,7 +74,7 @@ class DocumentConventions
     private bool $saveEnumsAsIntegersForPatching = false;
     private SessionPatchBehavior $sessionPatchBehavior = SessionPatchBehavior::JsonPatch;
     private OperationStatusFetchMode $operationStatusFetchMode = OperationStatusFetchMode::ChangesApi;
-    private bool $preserveDocumentPropertiesNotFoundOnModel = false;
+    private bool $preserveDocumentPropertiesNotFoundOnModel = true;
     private bool $addIdFieldToDynamicObjects = true;
 
     protected ?string $identityPartsSeparator = null; // @todo: check if this is ok?
