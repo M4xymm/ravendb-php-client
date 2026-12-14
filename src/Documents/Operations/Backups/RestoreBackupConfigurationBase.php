@@ -2,6 +2,7 @@
 
 namespace RavenDB\Documents\Operations\Backups;
 
+use RavenDB\Documents\Operations\Backups\Sharding\ShardedRestoreSettings;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
 abstract class RestoreBackupConfigurationBase
@@ -26,6 +27,9 @@ abstract class RestoreBackupConfigurationBase
 
     #[SerializedName("Type")]
     private RestoreType $type;
+
+    #[SerializedName("ShardRestoreSettings")]
+    private ?ShardedRestoreSettings $shardRestoreSettings = null;
 
     #[SerializedName("BackupEncryptionSettings")]
     private ?BackupEncryptionSettings $backupEncryptionSettings = null;
@@ -103,6 +107,16 @@ abstract class RestoreBackupConfigurationBase
         return $this->type;
     }
 
+    public function getShardRestoreSettings(): ?ShardedRestoreSettings
+    {
+        return $this->shardRestoreSettings;
+    }
+
+    public function setShardRestoreSettings(?ShardedRestoreSettings $shardRestoreSettings): void
+    {
+        $this->shardRestoreSettings = $shardRestoreSettings;
+    }
+
     public function getBackupEncryptionSettings(): ?BackupEncryptionSettings
     {
         return $this->backupEncryptionSettings;
@@ -125,6 +139,9 @@ abstract class RestoreBackupConfigurationBase
 
     public function __clone()
     {
+        if ($this->shardRestoreSettings !== null) {
+            $this->shardRestoreSettings = clone $this->shardRestoreSettings;
+        }
         if ($this->backupEncryptionSettings !== null) {
             $this->backupEncryptionSettings = clone $this->backupEncryptionSettings;
         }

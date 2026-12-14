@@ -178,6 +178,24 @@ abstract class SmugglerProgressBase implements OperationProgressInterface
         $this->timeSeriesDeletedRanges = $timeSeriesDeletedRanges;
     }
 
+    protected function copyCountsFrom(SmugglerProgressBase $source): void
+    {
+        $this->databaseRecord = $source->databaseRecord;
+        $this->documents = $source->documents;
+        $this->revisionDocuments = $source->revisionDocuments;
+        $this->tombstones = $source->tombstones;
+        $this->conflicts = $source->conflicts;
+        $this->identities = $source->identities;
+        $this->indexes = $source->indexes;
+        $this->compareExchange = $source->compareExchange;
+        $this->subscriptions = $source->subscriptions;
+        $this->replicationHubCertificates = $source->replicationHubCertificates;
+        $this->counters = $source->counters;
+        $this->timeSeries = $source->timeSeries;
+        $this->compareExchangeTombstones = $source->compareExchangeTombstones;
+        $this->timeSeriesDeletedRanges = $source->timeSeriesDeletedRanges;
+    }
+
     public function toJson(): array
     {
         return JsonExtensions::getDefaultMapper()->normalize($this);
