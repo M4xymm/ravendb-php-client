@@ -38,7 +38,7 @@ class ServerWideExternalReplicationTest extends RemoteTestBase
             $configuration = new ServerWideExternalReplication();
             $configuration->setName($name);
             $configuration->setDisabled(true);
-            $configuration->setTopologyDiscoveryUrls(StringArray::fromArray([$store->getUrls()[0]]));
+            $configuration->setTopologyDiscoveryUrls(StringArray::fromArray([$store->getUrls()[0]->getValue()]));
             $configuration->setDelayReplicationFor(Duration::ofMinutes(3));
             $configuration->setMentorNode('A');
 
@@ -52,7 +52,7 @@ class ServerWideExternalReplicationTest extends RemoteTestBase
             $this->assertNotNull($stored);
             $this->assertTrue($stored->isDisabled());
             $this->assertEquals('A', $stored->getMentorNode());
-            $this->assertEquals([$store->getUrls()[0]], $stored->getTopologyDiscoveryUrls()->getArrayCopy());
+            $this->assertEquals([$store->getUrls()[0]->getValue()], $stored->getTopologyDiscoveryUrls()->getArrayCopy());
             $this->assertEquals(Duration::ofMinutes(3)->toMillis(), $stored->getDelayReplicationFor()->toMillis());
 
             $store->maintenance()->server()->send(new ToggleServerWideTaskStateOperation($name, OngoingTaskType::replication(), false));
@@ -67,7 +67,9 @@ class ServerWideExternalReplicationTest extends RemoteTestBase
             $store->maintenance()->server()->send(new DeleteServerWideTaskOperation($name, OngoingTaskType::replication()));
             $this->assertNull($store->maintenance()->server()->send(new GetServerWideExternalReplicationOperation($name)));
         } finally {
-            $store->maintenance()->server()->send(new DeleteServerWideTaskOperation($name, OngoingTaskType::replication()));
+            if ($store->maintenance()->server()->send(new GetServerWideExternalReplicationOperation($name)) !== null) {
+                $store->maintenance()->server()->send(new DeleteServerWideTaskOperation($name, OngoingTaskType::replication()));
+            }
             $store->close();
         }
     }
