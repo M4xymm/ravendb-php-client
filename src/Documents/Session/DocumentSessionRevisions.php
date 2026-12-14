@@ -65,7 +65,7 @@ class DocumentSessionRevisions extends DocumentSessionRevisionsBase implements R
 
         $command = $operation->createRequest();
         if ($command == null) {
-            return $operation->getRevision($className);
+            return $operation->getRevisionFromResult($className);
         }
         if ($this->sessionInfo != null) {
             $this->sessionInfo->incrementRequestCount();
@@ -100,7 +100,7 @@ class DocumentSessionRevisions extends DocumentSessionRevisionsBase implements R
         $operation = GetRevisionOperation::beforeDate($this->session, $id, $date);
         $command = $operation->createRequest();
         if ($command == null) {
-            return $operation->getRevision($className);
+            return $operation->getRevisionFromResult($className);
         }
         if ($this->sessionInfo != null) {
             $this->sessionInfo->incrementRequestCount();
