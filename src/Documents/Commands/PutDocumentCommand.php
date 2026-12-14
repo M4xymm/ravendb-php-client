@@ -7,6 +7,7 @@ use RavenDB\Documents\Commands\Batches\PutResult;
 use RavenDB\Http\HttpRequest;
 use RavenDB\Http\HttpRequestInterface;
 use RavenDB\Http\RavenCommand;
+use RavenDB\Extensions\JsonExtensions;
 use RavenDB\Http\ServerNode;
 use function PHPUnit\Framework\isEmpty;
 
@@ -49,7 +50,7 @@ class PutDocumentCommand extends RavenCommand
             'headers' => [
                 'Content-Type' => 'application/json'
             ]
-        ];
+        ] + JsonExtensions::emptyArraysAsListsOptions(null, ['@metadata']);
 
         $request = new HttpRequest($this->createUrl($serverNode), HttpRequest::PUT, $options);
         $this->addChangeVectorIfNotNull($this->changeVector, $request);

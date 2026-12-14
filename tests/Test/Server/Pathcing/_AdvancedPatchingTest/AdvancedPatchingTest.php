@@ -2,7 +2,9 @@
 
 namespace tests\RavenDB\Test\Server\Pathcing\_AdvancedPatchingTest;
 
+use RavenDB\Documents\Commands\PutDocumentCommand;
 use RavenDB\Documents\Operations\PatchByQueryOperation;
+use RavenDB\Documents\Operations\PatchCommand;
 use RavenDB\Type\StringSet;
 use tests\RavenDB\RemoteTestBase;
 use RavenDB\Documents\Operations\PatchRequest;
@@ -205,6 +207,26 @@ class AdvancedPatchingTest extends RemoteTestBase
             } finally {
                 $session->close();
             }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanOutputDebugInformation(): void
+    {
+        $store = $this->getDocumentStore("patching");
+        try {
+            $store->getRequestExecutor()->execute(new PutDocumentCommand("someId", null, [
+                "Owner" => "me",
+                "Value" => 12143,
+                "Comments" => ["one", "two", "seven"],
+            ]));
+
+            $command = new PatchCommand($store->getConventions(), "someId", null,
+                PatchRequest::forScript("output(id(this))"), null, false, true, false);
+            $store->getRequestExecutor()->execute($command);
+
+            $this->assertEquals("someId", $command->getResult()->getDebug()["Info"][0]);
         } finally {
             $store->close();
         }

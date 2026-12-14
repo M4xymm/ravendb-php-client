@@ -10,6 +10,8 @@ use RavenDB\Documents\Session\JavaScriptArray;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Type\ObjectMap;
 use RavenDB\Utils\DateUtils;
+use tests\RavenDB\Infrastructure\Entity\Address;
+use tests\RavenDB\Infrastructure\Entity\Order;
 use tests\RavenDB\RemoteTestBase;
 
 class FirstClassPatchTest extends RemoteTestBase
@@ -494,6 +496,153 @@ class FirstClassPatchTest extends RemoteTestBase
                 $this->assertEquals(1, $session->getDeferredCommandsCount());
 
                 $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanAddToArrayUsingParamsOverload(): void
+    {
+        $stuff = new StuffArray();
+        $s = new Stuff();
+        $s->setKey(6);
+        $stuff->append($s);
+
+        $user = new User();
+        $user->setStuff($stuff);
+        $user->setNumbers([1, 2]);
+
+        $store = $this->getDocumentStore("patching");
+        try {
+            $session = $store->openSession();
+            try {
+                $session->store($user);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $loaded = $session->load(User::class, $this->docId);
+
+                $s1 = new Stuff();
+                $s1->setKey(102);
+                $s2 = new Stuff();
+                $s2->setPhone("123456");
+                $items = [$s1, $s2];
+
+                $session->advanced()->patchArray($loaded, "stuff", function (JavaScriptArray &$roles) use ($items) {
+                    $roles->add($items);
+                });
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $loaded = $session->load(User::class, $this->docId);
+
+                $numbers = [3, 4];
+                $session->advanced()->patchArray($loaded, "numbers", function (JavaScriptArray &$roles) use ($numbers) {
+                    $roles->add($numbers);
+                });
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                /** @var User $loaded */
+                $loaded = $session->load(User::class, $this->docId);
+
+                $this->assertEquals(102, $loaded->getStuff()[1]->getKey());
+                $this->assertEquals("123456", $loaded->getStuff()[2]->getPhone());
+                $this->assertEquals(3, $loaded->getNumbers()[2]);
+                $this->assertEquals(4, $loaded->getNumbers()[3]);
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testPatchNullFieldExpectFieldSetToNull(): void
+    {
+        $store = $this->getDocumentStore("patching");
+        try {
+            $session = $store->openSession();
+            try {
+                $address = new Address();
+                $address->setStreet(uniqid());
+                $order = new Order();
+                $order->setShipTo($address);
+                $session->store($order);
+                $session->saveChanges();
+                $entityId = $order->getId();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $this->assertNotNull($session->query(Order::class)->waitForNonStaleResults()->first()->getShipTo());
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $session->advanced()->patch($entityId, "shipTo", null);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $this->assertNull($session->query(Order::class)->waitForNonStaleResults()->first()->getShipTo());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanIncrementLong(): void
+    {
+        $id = "users/1";
+
+        $store = $this->getDocumentStore("patching");
+        try {
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setCount(2_000_000_000);
+                $session->store($user, $id);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $session->advanced()->increment($id, "count", 1_000_000_000);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $this->assertEquals(3_000_000_000, $session->load(User::class, $id)->getCount());
             } finally {
                 $session->close();
             }

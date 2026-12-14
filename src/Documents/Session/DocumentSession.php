@@ -4,6 +4,8 @@ namespace RavenDB\Documents\Session;
 
 use Closure;
 use DateTime;
+use DateTimeInterface;
+use UnitEnum;
 use RavenDB\Constants\Headers;
 use RavenDB\Constants\HttpStatusCode;
 use RavenDB\Documents\Commands\ConditionalGetDocumentsCommand;
@@ -27,7 +29,10 @@ use Ramsey\Uuid\UuidInterface;
 use RavenDB\Json\MetadataAsDictionary;
 use RavenDB\Constants\DocumentsMetadata;
 use RavenDB\Documents\Commands\Batches\CommandType;
+use RavenDB\Documents\Commands\Batches\JsonPatchCommandData;
 use RavenDB\Documents\Commands\Batches\PatchCommandData;
+use RavenDB\Documents\Conventions\SessionPatchBehavior;
+use RavenDB\Documents\Operations\JsonPatchDocument;
 use RavenDB\Documents\Commands\GetDocumentsCommand;
 use RavenDB\Documents\Commands\GetDocumentsResult;
 use RavenDB\Documents\Commands\HeadDocumentCommand;
@@ -871,6 +876,18 @@ class DocumentSession extends InMemoryDocumentSessionOperations implements
      */
     protected function patchById(?string $id, ?string $path, $value): void
     {
+        $jsonPointer = $this->jsonPointerForSessionPatch($id, $path);
+        if ($jsonPointer !== null && $this->canSendAsJsonPatch($value)) {
+            $this->deferJsonPatch($id, function (JsonPatchDocument $patch) use ($jsonPointer, $path, $value) {
+                if (str_ends_with($path, ']')) {
+                    $patch->replace($jsonPointer, $value);
+                } else {
+                    $patch->add($jsonPointer, $value);
+                }
+            });
+            return;
+        }
+
         $patchRequest = new PatchRequest();
         $patchRequest->setScript("this." . $path . " = args.val_" . $this->valsCount . ";");
         $objectMap = new ObjectMap();
@@ -925,6 +942,22 @@ class DocumentSession extends InMemoryDocumentSessionOperations implements
 
         $arrayAdder($scriptArray);
 
+        $jsonPointer = $this->jsonPointerForSessionPatch($id, $pathToArray);
+        if ($jsonPointer !== null && $this->canSendArrayOperationsAsJsonPatch($scriptArray->getOperations())) {
+            $this->deferJsonPatch($id, function (JsonPatchDocument $patch) use ($jsonPointer, $scriptArray) {
+                foreach ($scriptArray->getOperations() as [$operation, $argument]) {
+                    if ($operation === 'add') {
+                        foreach ($argument as $value) {
+                            $patch->add($jsonPointer . '/-', $value);
+                        }
+                    } else {
+                        $patch->remove($jsonPointer . '/' . $argument);
+                    }
+                }
+            });
+            return;
+        }
+
         $patchRequest = new PatchRequest();
         $patchRequest->setScript($scriptArray->getScript());
         $patchRequest->setValues($scriptArray->getParameters());
@@ -975,6 +1008,21 @@ class DocumentSession extends InMemoryDocumentSessionOperations implements
 
         $mapAdder($scriptMap);
 
+        $jsonPointer = $this->jsonPointerForSessionPatch($id, $pathToObject);
+        if ($jsonPointer !== null && $this->canSendMapOperationsAsJsonPatch($scriptMap->getOperations())) {
+            $this->deferJsonPatch($id, function (JsonPatchDocument $patch) use ($jsonPointer, $scriptMap) {
+                foreach ($scriptMap->getOperations() as $operation) {
+                    $keyPointer = $jsonPointer . '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$operation[1]);
+                    if ($operation[0] === 'put') {
+                        $patch->add($keyPointer, $operation[2]);
+                    } else {
+                        $patch->remove($keyPointer);
+                    }
+                }
+            });
+            return;
+        }
+
         $patchRequest = new PatchRequest();
         $patchRequest->setScript($scriptMap->getScript());
         $patchRequest->setValues($scriptMap->getParameters());
@@ -982,6 +1030,67 @@ class DocumentSession extends InMemoryDocumentSessionOperations implements
         if (!$this->tryMergePatches($id, $patchRequest)) {
             $this->defer(new PatchCommandData($id, null, $patchRequest, null));
         }
+    }
+
+    private function jsonPointerForSessionPatch(?string $id, ?string $path): ?string
+    {
+        if ($this->getConventions()->getSessionPatchBehavior() !== SessionPatchBehavior::JsonPatch
+            || $id === null
+            || $path === null
+            || $this->deferredCommandsMap->hasKeyWith($id, CommandType::patch(), null)
+            || !preg_match('/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\[\d+])*$/', $path)) {
+            return null;
+        }
+
+        return '/' . str_replace(['[', ']', '.'], ['/', '', '/'], $path);
+    }
+
+    private function canSendAsJsonPatch(mixed $value): bool
+    {
+        return $value === null
+            || is_scalar($value)
+            || $value instanceof DateTimeInterface
+            || $value instanceof UnitEnum;
+    }
+
+    private function canSendArrayOperationsAsJsonPatch(array $operations): bool
+    {
+        foreach ($operations as [$operation, $argument]) {
+            if ($operation === 'add') {
+                foreach ($argument as $value) {
+                    if (!$this->canSendAsJsonPatch($value)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private function canSendMapOperationsAsJsonPatch(array $operations): bool
+    {
+        foreach ($operations as $operation) {
+            $isBlankKey = trim((string)$operation[1]) === '';
+            if ($isBlankKey || ($operation[0] === 'put' && !$this->canSendAsJsonPatch($operation[2]))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private function deferJsonPatch(string $id, Closure $addOperations): void
+    {
+        $index = $this->deferredCommandsMap->getIndexFor($id, CommandType::jsonPatch(), null);
+        if ($index !== null) {
+            /** @var JsonPatchCommandData $command */
+            $command = $this->deferredCommandsMap->get($index);
+            $addOperations($command->getJsonPatch());
+            return;
+        }
+
+        $patch = new JsonPatchDocument();
+        $addOperations($patch);
+        $this->defer(new JsonPatchCommandData($id, $patch));
     }
 
     private function tryMergePatches(?string $id, ?PatchRequest $patchRequest): bool

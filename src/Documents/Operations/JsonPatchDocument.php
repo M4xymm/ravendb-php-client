@@ -49,11 +49,11 @@ class JsonPatchDocument
         return $this;
     }
 
-    public function serialize(EntityMapper $entityMapper): array
+    public function serialize(EntityMapper $entityMapper, array $context = []): array
     {
-        return array_map(function (array $operation) use ($entityMapper) {
+        return array_map(function (array $operation) use ($entityMapper, $context) {
             if (array_key_exists('value', $operation) && (is_object($operation['value']) || is_array($operation['value']))) {
-                $operation['value'] = $entityMapper->normalize($operation['value']);
+                $operation['value'] = $entityMapper->normalize($operation['value'], null, $context);
             }
             return $operation;
         }, $this->operations);

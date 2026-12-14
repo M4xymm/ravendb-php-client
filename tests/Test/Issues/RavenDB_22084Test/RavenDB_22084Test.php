@@ -4,6 +4,7 @@ namespace tests\RavenDB\Test\Issues\RavenDB_22084Test;
 
 use RavenDB\Constants\DocumentsMetadata;
 use RavenDB\Documents\Commands\GetDocumentsCommand;
+use RavenDB\Documents\Conventions\SessionPatchBehavior;
 use RavenDB\Documents\DocumentStore;
 use RavenDB\Documents\DocumentStoreInterface;
 use tests\RavenDB\RemoteTestBase;
@@ -12,11 +13,13 @@ class RavenDB_22084Test extends RemoteTestBase
 {
     private bool $saveEnumsAsIntegers = false;
     private bool $saveEnumsAsIntegersForPatching = false;
+    private SessionPatchBehavior $sessionPatchBehavior = SessionPatchBehavior::JsonPatch;
 
     protected function customizeStore(DocumentStore &$store): void
     {
         $store->getConventions()->setSaveEnumsAsIntegers($this->saveEnumsAsIntegers);
         $store->getConventions()->setSaveEnumsAsIntegersForPatching($this->saveEnumsAsIntegersForPatching);
+        $store->getConventions()->setSessionPatchBehavior($this->sessionPatchBehavior);
     }
 
     public function testStoreOnDictionaryWithEnumValuesShouldWork(): void
@@ -46,6 +49,7 @@ class RavenDB_22084Test extends RemoteTestBase
 
     public function testPatchOnDictionaryWithEnumValuesShouldWork(): void
     {
+        $this->sessionPatchBehavior = SessionPatchBehavior::JavaScript;
         $store = $this->getDocumentStore();
         try {
             $id = $this->storeEntity($store, Machine::create());
@@ -60,6 +64,7 @@ class RavenDB_22084Test extends RemoteTestBase
 
     public function testPatchOnDictionaryWithEnumValuesAndSaveEnumsAsIntegersShouldBeInconsistent(): void
     {
+        $this->sessionPatchBehavior = SessionPatchBehavior::JavaScript;
         $this->saveEnumsAsIntegers = true;
         $store = $this->getDocumentStore();
         try {
@@ -76,6 +81,7 @@ class RavenDB_22084Test extends RemoteTestBase
 
     public function testPatchOnDictionaryWithEnumValuesAndSaveEnumsAsIntegersAndSaveEnumsAsIntegersForPatchingShouldWork(): void
     {
+        $this->sessionPatchBehavior = SessionPatchBehavior::JavaScript;
         $this->saveEnumsAsIntegers = true;
         $this->saveEnumsAsIntegersForPatching = true;
         $store = $this->getDocumentStore();

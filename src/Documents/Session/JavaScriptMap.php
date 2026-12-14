@@ -13,6 +13,7 @@ class JavaScriptMap
 
     private array $scriptLines = [];
     private ?ObjectMap $parameters = null;
+    private array $operations = [];
 
     public function __construct(int $suffix, ?string $pathToMap)
     {
@@ -24,6 +25,8 @@ class JavaScriptMap
 
     public function put($key, $value): JavaScriptMap
     {
+        $this->operations[] = ['put', $key, $value];
+
         $argumentName = $this->getNextArgumentName();
 
         $this->scriptLines[] = "this." . $this->pathToMap . "." . $key . " = args." . $argumentName . ";";
@@ -33,6 +36,8 @@ class JavaScriptMap
 
     public function remove($index): JavaScriptMap
     {
+        $this->operations[] = ['remove', $index];
+
         $this->scriptLines[] = "delete this." . $this->pathToMap . "." . $index;
         return $this;
     }
@@ -45,6 +50,11 @@ class JavaScriptMap
     public function getScript(): string
     {
         return implode("\r", $this->scriptLines);
+    }
+
+    public function getOperations(): array
+    {
+        return $this->operations;
     }
 
     public function getParameters(): ObjectMap
