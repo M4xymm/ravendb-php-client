@@ -92,6 +92,14 @@ class GetStatisticsCommandTest extends RemoteTestBase
                 $this->assertNotNull($indexInformation->getType());
                 $this->assertNotNull($indexInformation->getLastIndexingTime());
             }
+
+            $this->assertSame([], $stats->getStaleIndexes());
+
+            $staleIndex = new IndexInformation();
+            $staleIndex->setName("Orders/Totals");
+            $staleIndex->setStale(true);
+            $stats->getIndexes()->append($staleIndex);
+            $this->assertSame(["Orders/Totals"], $stats->getStaleIndexes());
         } finally {
             $store->close();
         }
