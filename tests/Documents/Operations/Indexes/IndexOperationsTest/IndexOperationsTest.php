@@ -463,6 +463,9 @@ class IndexOperationsTest extends RemoteTestBase
             /** @var IndexStats $stats */
             $stats = $store->maintenance()->send(new GetIndexStatisticsOperation($indexDef->getName()));
             $this->assertEquals(1, $stats->getEntriesCount());
+            $usersStats = $stats->getCollections()['Users'];
+            $this->assertGreaterThan(0, $usersStats->getLastProcessedDocumentEtag());
+            $this->assertSame(0, $usersStats->getLastProcessedTimeSeriesDeletedRangeEtag());
             $this->assertFalse($stats->isStale());
             $this->assertFalse($stats->isInvalidIndex());
             $this->assertCount(0, $stats->getReferencedCollections());
