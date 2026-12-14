@@ -14,6 +14,7 @@ use RavenDB\ServerWide\Operations\GetDatabaseNamesOperation;
 use RuntimeException;
 use tests\RavenDB\RemoteTestBase;
 use Throwable;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 
 class RequestExecutorTest extends RemoteTestBase
 {
@@ -44,7 +45,7 @@ class RequestExecutorTest extends RemoteTestBase
 //        }
 //    }
 
-    /** @doesNotPerformAssertions */
+    #[DoesNotPerformAssertions]
     public function testCanIssueManyRequests(): void
     {
         $conventions = new DocumentConventions();

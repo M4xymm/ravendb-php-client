@@ -1732,7 +1732,6 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
         $this->documentsByEntity->clear();
         $this->deletedEntities->clear();
         $this->documentsById->clear();
-        unset($this->knownMissingIds);
         $this->knownMissingIds = [];
         if ($this->countersByDocId != null) {
             $this->countersByDocId = [];
