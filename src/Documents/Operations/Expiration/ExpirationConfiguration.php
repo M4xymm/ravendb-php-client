@@ -11,6 +11,9 @@ class ExpirationConfiguration
     #[SerializedName("DeleteFrequencyInSec")]
     private ?int $deleteFrequencyInSec = null;
 
+    #[SerializedName("MaxItemsToProcess")]
+    private ?int $maxItemsToProcess = null;
+
     public function isDisabled(): bool
     {
         return $this->disabled;
@@ -29,5 +32,15 @@ class ExpirationConfiguration
     public function setDeleteFrequencyInSec(?int $deleteFrequencyInSec): void
     {
         $this->deleteFrequencyInSec = $deleteFrequencyInSec;
+    }
+
+    public function getMaxItemsToProcess(): ?int
+    {
+        return $this->maxItemsToProcess;
+    }
+
+    public function setMaxItemsToProcess(?int $maxItemsToProcess): void
+    {
+        $this->maxItemsToProcess = $maxItemsToProcess;
     }
 }

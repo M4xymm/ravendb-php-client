@@ -32,11 +32,11 @@ class DatabaseStatistics implements ResultInterface
     private ?Size $tempBuffersSizeOnDisk = null;
     private ?int $numberOfTransactionMergerQueueOperations = null;
 
-    public function getStaleIndexes(): IndexInformationArray
+    public function getStaleIndexes(): array
     {
-        return IndexInformationArray::fromArray(array_map(function (IndexInformation $index) {
-            return $index->isStale();
-        }, $this->indexes->getArrayCopy()));
+        $staleIndexes = array_filter($this->indexes?->getArrayCopy() ?? [], fn (IndexInformation $index) => $index->isStale());
+
+        return array_values(array_map(fn (IndexInformation $index) => $index->getName(), $staleIndexes));
     }
 
     public function getIndexes(): ?IndexInformationArray

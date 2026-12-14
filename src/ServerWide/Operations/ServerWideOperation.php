@@ -3,6 +3,7 @@
 namespace RavenDB\ServerWide\Operations;
 
 use Closure;
+use RavenDB\Documents\Commands\KillServerOperationCommand;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\Operations\Operation;
 use RavenDB\Http\RavenCommand;
@@ -19,5 +20,10 @@ class ServerWideOperation extends Operation
     public function getOperationStateCommand(DocumentConventions $conventions, int $id, ?string $nodeTag = null): RavenCommand
     {
         return new GetServerWideOperationStateCommand($id, $nodeTag);
+    }
+
+    protected function getKillOperationCommand(int $id, ?string $nodeTag = null): RavenCommand
+    {
+        return new KillServerOperationCommand($id, $nodeTag);
     }
 }
