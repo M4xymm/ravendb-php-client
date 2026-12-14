@@ -3,6 +3,10 @@
 namespace tests\RavenDB\Test\Client\TimeSeries;
 
 use DateTime;
+use RavenDB\Constants\HttpStatusCode;
+use RavenDB\Documents\Operations\TimeSeries\GetMultipleTimeSeriesCommand;
+use RavenDB\Documents\Operations\TimeSeries\GetTimeSeriesCommand;
+use RavenDB\Documents\Operations\TimeSeries\TimeSeriesRange;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesRangeResultList;
 use RavenDB\Documents\Session\InMemoryDocumentSessionOperations;
 use RavenDB\Utils\DateUtils;
@@ -774,6 +778,53 @@ class TimeSeriesRangesCacheTest extends RemoteTestBase
 
                 $this->assertEquals(DateUtils::addHours($baseLine, -2), $ranges[0]->getFrom());
                 $this->assertEquals(DateUtils::addMinutes($baseLine, 1), $ranges[0]->getTo());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testReturnCorrectStatusCodeIfNoEntriesFound(): void
+    {
+        $store = $this->getDocumentStore("ts_a_ranges_cache_");
+        try {
+            $baseLine = DateUtils::truncateDayOfMonth(new DateTime());
+
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setName("Oren");
+                $session->store($user, "users/ayende");
+                $session->timeSeriesFor("users/ayende", "Heartrate")->append(DateUtils::addMinutes($baseLine, 1), [ 59 ], "watches/fitbit");
+                $session->timeSeriesFor("users/ayende", "Heartrate")->append(DateUtils::addMinutes($baseLine, 2), [ 60 ], "watches/fitbit");
+                $session->timeSeriesFor("users/ayende", "Heartrate")->append(DateUtils::addMinutes($baseLine, 3), [ 61 ], "watches/fitbit");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $re = $session->advanced()->getRequestExecutor();
+
+                for ($i = 0; $i < 2; $i++) {
+                    $multiGet = new GetMultipleTimeSeriesCommand("users/ayende", [ new TimeSeriesRange("Heartrate") ], 5, 10);
+                    $re->execute($multiGet);
+
+                    $this->assertCount(1, $multiGet->getResult()->getValues());
+                    $this->assertCount(0, $multiGet->getResult()->getValues()["Heartrate"][0]->getEntries());
+                    $this->assertEquals($i == 0 ? HttpStatusCode::OK : HttpStatusCode::NOT_MODIFIED, $multiGet->getStatusCode());
+                }
+
+                for ($i = 0; $i < 2; $i++) {
+                    $get = new GetTimeSeriesCommand("users/ayende", "HeartRate", null, null, 5, 10);
+                    $re->execute($get);
+
+                    $this->assertCount(0, $get->getResult()->getEntries());
+                    $this->assertEquals($i == 0 ? HttpStatusCode::OK : HttpStatusCode::NOT_MODIFIED, $get->getStatusCode());
+                }
             } finally {
                 $session->close();
             }

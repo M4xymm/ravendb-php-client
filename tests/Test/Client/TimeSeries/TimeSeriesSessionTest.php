@@ -4,11 +4,13 @@ namespace tests\RavenDB\Test\Client\TimeSeries;
 
 use DateTime;
 use DateTimeZone;
+use RavenDB\Constants\Headers;
 use RavenDB\Documents\DocumentStoreInterface;
 use RavenDB\Documents\Operations\TimeSeries\GetMultipleTimeSeriesOperation;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesDetails;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesRange;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesRangeResultList;
+use RavenDB\Documents\Queries\TimeSeries\TimeSeriesAggregationResult;
 use RavenDB\Documents\Session\InMemoryDocumentSessionOperations;
 use RavenDB\Documents\Session\TimeSeries\TimeSeriesEntry;
 use RavenDB\Documents\Session\TimeSeries\TimeSeriesEntryArray;
@@ -238,6 +240,95 @@ class TimeSeriesSessionTest extends RemoteTestBase
                 $this->assertEquals([ 79 ], $vals[1]->getValues());
                 $this->assertEquals("watches/fitbit", $vals[1]->getTag());
                 $this->assertEquals(DateUtils::addMinutes($baseLine, 3), $vals[1]->getTimestamp());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanDeleteTimestamp2Async(): void
+    {
+        $store = $this->getDocumentStore("ts_d_delete_ts2");
+        try {
+            $baseLine = DateUtils::truncateDayOfMonth(new DateTime());
+            $timeSeriesName = Headers::INCREMENTAL_TIME_SERIES_PREFIX . "Heartrate";
+
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setName("Oren");
+                $session->store($user, "users/ayende");
+
+                $tsf = $session->incrementalTimeSeriesFor("users/ayende", $timeSeriesName);
+                $tsf->increment(DateUtils::addMinutes($baseLine, 1), 59);
+                $tsf->increment(DateUtils::addMinutes($baseLine, 2), 69);
+
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $session->incrementalTimeSeriesFor("users/ayende", $timeSeriesName)
+                        ->deleteAt(DateUtils::addMinutes($baseLine, 2));
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $result = $session->advanced()->rawQuery(TimeSeriesAggregationResult::class,
+                        "declare timeseries out(x)\n" .
+                        "{\n" .
+                        "    from x.'" . $timeSeriesName . "' between \$start and \$end\n" .
+                        "    group by 1h\n" .
+                        "    select last()\n" .
+                        "}\n" .
+                        "from Users as u\n" .
+                        "select out(u)")
+                        ->addParameter("start", $baseLine)
+                        ->addParameter("end", DateUtils::addMonths($baseLine, 2))
+                        ->toList();
+
+                $this->assertEquals(59, $result[0]->getResults()[0]->getLast()[0]);
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanUseIEnumerableValues(): void
+    {
+        $store = $this->getDocumentStore("ts_d_enumerable_values");
+        try {
+            $baseLine = DateUtils::truncateDayOfMonth(new DateTime());
+
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setName("Oren");
+                $session->store($user, "users/ayende");
+                $session->timeSeriesFor("users/ayende", "Heartrate")
+                        ->append(DateUtils::addMinutes($baseLine, 1), [59], "watches/fitbit");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $vals = $session->timeSeriesFor("users/ayende", "Heartrate")->get();
+
+                $this->assertCount(1, $vals);
+                $this->assertEquals([59], $vals[0]->getValues());
+                $this->assertEquals("watches/fitbit", $vals[0]->getTag());
+                $this->assertEquals(DateUtils::addMinutes($baseLine, 1), $vals[0]->getTimestamp());
             } finally {
                 $session->close();
             }
