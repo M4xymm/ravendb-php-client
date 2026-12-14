@@ -4,6 +4,7 @@ namespace RavenDB\Documents\Operations\Attachments;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use RavenDB\Documents\Commands\Batches\PutAttachmentCommandHelper;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Http\HttpRequest;
 use RavenDB\Http\HttpRequestInterface;
@@ -41,6 +42,7 @@ class PutAttachmentCommand extends RavenCommand
         if (StringUtils::isBlank($name)) {
             throw new IllegalArgumentException("name cannot be null");
         }
+        PutAttachmentCommandHelper::validateStream($stream);
 
         $this->documentId = $documentId;
         $this->name = $name;

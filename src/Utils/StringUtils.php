@@ -10,7 +10,7 @@ class StringUtils
     // @todo: Implement this as explained here: https://stackoverflow.com/questions/23419087/stringutils-isblank-vs-string-isempty
     public static function isBlank(?string $value): bool
     {
-        return !$value;
+        return $value === null || $value === '';
     }
 
     public static function isNotBlank(?string $value): bool
@@ -20,7 +20,7 @@ class StringUtils
 
     public static function isEmpty(?string $value): bool
     {
-        return empty($value);
+        return $value === null || $value === '';
     }
 
     public static function isNotEmpty(?string $value): bool

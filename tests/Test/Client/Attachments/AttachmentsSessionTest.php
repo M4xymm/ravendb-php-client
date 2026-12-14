@@ -10,6 +10,7 @@ use RavenDB\Documents\Operations\Attachments\DeleteAttachmentsOperation;
 use RavenDB\Documents\Operations\Attachments\PutAttachmentOperation;
 use RavenDB\Documents\Operations\Attachments\StoreAttachmentParameters;
 use RavenDB\Documents\Operations\Attachments\DeleteAttachmentOperation;
+use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\Infrastructure\TestRunGuard;
@@ -527,6 +528,73 @@ class AttachmentsSessionTest extends RemoteTestBase
             $this->assertEquals(2, $updated->getSize());
         } finally {
             $store->close();
+        }
+    }
+
+    public function testDeleteDocumentAndThanItsAttachments(): void
+    {
+        $store = $this->getDocumentStore("t8_attachments_session");
+        try {
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setName("Fitzchak");
+                $session->store($user, "users/1");
+                $session->advanced()->attachments()->store($user, "file", implode(array_map("chr", [1, 2, 3])), "image/png");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            AttachmentsCrudTest::assertAttachmentCount($store, 1);
+
+            $session = $store->openSession();
+            try {
+                $user = $session->load(User::class, "users/1");
+                $session->delete($user);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $store->operations()->send(new DeleteAttachmentOperation("users/1", "file"));
+
+            AttachmentsCrudTest::assertAttachmentCount($store, 0, null, 0);
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testVerifyAttachmentsThrowMessages(): void
+    {
+        $store = $this->getDocumentStore("t8_attachments_session");
+        try {
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setName("Or");
+                $attachments = $session->advanced()->attachments();
+
+                $this->assertThrowsArgument("is not associated with the session. You need to track the entity in the session.", fn() => $attachments->getNames($user));
+                $this->assertThrowsArgument("is not associated with the session. Use documentId instead or track the entity in the session.", fn() => $attachments->get($user, "Or"));
+                $this->assertThrowsArgument("is not associated with the session. Use documentId instead or track the entity in the session.", fn() => $attachments->delete($user, "Or"));
+                $this->assertThrowsArgument("is not associated with the session. Use documentId instead or track the entity in the session.", fn() => $attachments->store($user, "Or", ""));
+                $this->assertThrowsArgument("is not associated with the session. Use documentId instead or track the entity in the session.", fn() => $attachments->copy($user, "Or", $user, "Or"));
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function assertThrowsArgument(string $expectedMessage, callable $action): void
+    {
+        try {
+            $action();
+            $this->fail("Expected IllegalArgumentException");
+        } catch (IllegalArgumentException $e) {
+            $this->assertStringContainsString($expectedMessage, $e->getMessage());
         }
     }
 }

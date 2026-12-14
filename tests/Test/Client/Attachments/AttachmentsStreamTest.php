@@ -135,6 +135,61 @@ class AttachmentsStreamTest extends RemoteTestBase
         }
     }
 
+    public function testCanGetListOfAttachmentsAndSkip(): void
+    {
+        foreach ([[10, 3], [10, 1024], [1, 32768], [10, 32768], [100, 3]] as [$count, $size]) {
+            $store = $this->getDocumentStore("t8_attachments_stream");
+            try {
+                $attachments = $this->storeAttachments($store, $count, fn() => $size);
+
+                $session = $store->openSession();
+                try {
+                    $user = $session->load(User::class, self::ID);
+                    $results = $session->advanced()->attachments()->get($this->requestsFor($session->advanced()->attachments()->getNames($user)));
+
+                    $this->assertCount($count, $results);
+                    foreach ($results as $index => $result) {
+                        if ($index % 2 === 0) {
+                            continue;
+                        }
+                        $this->assertTrue($attachments[$result->getDetails()->getName()] === $result->getData());
+                    }
+                } finally {
+                    $session->close();
+                }
+            } finally {
+                $store->close();
+            }
+        }
+    }
+
+    public function testCanGetListOfAttachmentsAndReadPartially(): void
+    {
+        foreach ([[10, 3], [10, 1024], [1, 32768], [10, 32768], [100, 3]] as [$count, $size]) {
+            $store = $this->getDocumentStore("t8_attachments_stream");
+            try {
+                $attachments = $this->storeAttachments($store, $count, fn() => $size);
+
+                $session = $store->openSession();
+                try {
+                    $user = $session->load(User::class, self::ID);
+                    $results = $session->advanced()->attachments()->get($this->requestsFor($session->advanced()->attachments()->getNames($user)));
+
+                    $this->assertCount($count, $results);
+                    foreach ($results as $index => $result) {
+                        $expected = $attachments[$result->getDetails()->getName()];
+                        $length = $index % 2 === 0 ? intdiv($size, 3) : $size;
+                        $this->assertTrue(substr($expected, 0, $length) === substr($result->getData(), 0, $length));
+                    }
+                } finally {
+                    $session->close();
+                }
+            } finally {
+                $store->close();
+            }
+        }
+    }
+
     private function storeAttachments(DocumentStoreInterface $store, int $count, callable $sizeOf): array
     {
         $attachments = [];

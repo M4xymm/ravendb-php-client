@@ -2,6 +2,7 @@
 
 namespace RavenDB\Documents\BulkInsert;
 
+use RavenDB\Documents\Commands\Batches\PutAttachmentCommandHelper;
 use RavenDB\Documents\Operations\Attachments\StoreAttachmentParametersInterface;
 
 class AttachmentsBulkInsert
@@ -29,6 +30,7 @@ class AttachmentsBulkInsert
             $remoteParameters = $nameOrParameters->getRemoteParameters();
         }
 
+        PutAttachmentCommandHelper::validateStream($stream);
         $bytes = is_resource($stream) ? stream_get_contents($stream) : $stream;
         $this->operation->storeAttachment($this->id, $name, $bytes, $contentType, $remoteParameters);
     }

@@ -3,6 +3,7 @@
 namespace tests\RavenDB\Test\Client\BulkInsert;
 
 use DateTime;
+use RavenDB\Documents\Operations\Attachments\AttachmentRequest;
 use RavenDB\Exceptions\Documents\BulkInsert\BulkInsertInvalidOperationException;
 use RavenDB\Exceptions\IllegalArgumentException;
 use tests\RavenDB\Infrastructure\Entity\User;
@@ -100,5 +101,60 @@ class BulkInsertAttachmentsTest extends RemoteTestBase
         } finally {
             $store->close();
         }
+    }
+
+    public function testShouldUpdateDocumentChangeAfterInsertingAttachment(): void
+    {
+        $store = $this->getDocumentStore("t8_bulk_insert_attachments");
+        try {
+            $changeVectorsBefore = [];
+            for ($i = 0; $i < 10; $i++) {
+                $session = $store->openSession();
+                try {
+                    $user = new User();
+                    $user->setName("EGR_" . $i);
+                    $session->store($user, "user/" . $i);
+                    $session->saveChanges();
+                    $changeVectorsBefore["user/" . $i] = $session->advanced()->getChangeVectorFor($user);
+                } finally {
+                    $session->close();
+                }
+            }
+
+            $attachments = [];
+            $bulkInsert = $store->bulkInsert();
+            foreach (array_keys($changeVectorsBefore) as $id) {
+                for ($j = 0; $j < 10; $j++) {
+                    $attachments[$id][(string)$j] = random_bytes(16 * 1024);
+                    $bulkInsert->attachmentsFor($id)->store((string)$j, $attachments[$id][(string)$j]);
+                }
+            }
+            $bulkInsert->close();
+
+            foreach ($changeVectorsBefore as $id => $changeVectorBefore) {
+                $session = $store->openSession();
+                try {
+                    $requests = array_map(fn(string $name) => new AttachmentRequest($id, $name), array_keys($attachments[$id]));
+                    $results = $session->advanced()->attachments()->get($requests);
+                    $this->assertCount(10, $results);
+                    foreach ($results as $result) {
+                        $this->assertTrue($attachments[$id][$result->getDetails()->getName()] === $result->getData());
+                    }
+
+                    $changeVectorAfter = $session->advanced()->getChangeVectorFor($session->load(User::class, $id));
+                    $this->assertGreaterThan(self::etagOf($changeVectorBefore), self::etagOf($changeVectorAfter));
+                } finally {
+                    $session->close();
+                }
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    private static function etagOf(string $changeVector): int
+    {
+        preg_match('/A:(\d+)-/', $changeVector, $matches);
+        return (int)$matches[1];
     }
 }
