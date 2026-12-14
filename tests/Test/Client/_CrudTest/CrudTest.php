@@ -778,4 +778,83 @@ class CrudTest extends RemoteTestBase
             $store->close();
         }
     }
+
+    public function testCrudOperationsWithArrayInObject6(): void
+    {
+        $store = $this->getDocumentStore("session_core");
+        try {
+            $newSession = $store->openSession();
+            try {
+                $family = new Family();
+                $family->setNames(["Hibernating Rhinos", "RavenDB"]);
+                $newSession->store($family, "family/1");
+                $newSession->saveChanges();
+
+                $newFamily = $newSession->load(Family::class, "family/1");
+                $newFamily->setNames(["RavenDB", "Toli"]);
+
+                $this->assertCount(1, $newSession->advanced()->whatChanged());
+                $newSession->saveChanges();
+            } finally {
+                $newSession->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testLoadWhenDocumentNotFoundShouldTrack(): void
+    {
+        $store = $this->getDocumentStore("session_core");
+        try {
+            $notExistId1 = "notExistId1";
+            $notExistId2 = "notExistId2";
+
+            $user = new User();
+            $session = $store->openSession();
+            try {
+                $session->store($user);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $session->load(User::class, $notExistId1);
+                $this->assertTrue($session->advanced()->isLoaded($notExistId1));
+
+                $session->load(User::class, $notExistId1);
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $session->load(User::class, [$notExistId1, $notExistId2]);
+                $this->assertTrue($session->advanced()->isLoaded($notExistId1));
+                $this->assertTrue($session->advanced()->isLoaded($notExistId2));
+
+                $session->load(User::class, [$notExistId1, $notExistId2]);
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $session->load(User::class, [$user->getId(), $notExistId1]);
+                $this->assertTrue($session->advanced()->isLoaded($user->getId()));
+                $this->assertTrue($session->advanced()->isLoaded($notExistId1));
+
+                $session->load(User::class, $notExistId1);
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
 }

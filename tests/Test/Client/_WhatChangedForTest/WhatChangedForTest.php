@@ -3,8 +3,10 @@
 namespace tests\RavenDB\Test\Client\_WhatChangedForTest;
 
 use Ramsey\Uuid\Uuid;
+use RavenDB\Documents\DocumentStore;
 use tests\RavenDB\RemoteTestBase;
 use tests\RavenDB\Test\Client\_WhatChangedTest\Arr;
+use tests\RavenDB\Test\Client\_WhatChangedTest\BasicAge;
 use tests\RavenDB\Test\Client\_WhatChangedTest\BasicName;
 use tests\RavenDB\Test\Client\_WhatChangedTest\Doc;
 use tests\RavenDB\Test\Client\_WhatChangedTest\FloatNumber;
@@ -14,6 +16,13 @@ use tests\RavenDB\Test\Client\_WhatChangedTest\TestObject;
 
 class WhatChangedForTest extends RemoteTestBase
 {
+    private bool $preserveDocumentPropertiesNotFoundOnModel = true;
+
+    protected function customizeStore(DocumentStore &$store): void
+    {
+        $store->getConventions()->setPreserveDocumentPropertiesNotFoundOnModel($this->preserveDocumentPropertiesNotFoundOnModel);
+    }
+
     public function testWhatChangedForNewField(): void
     {
         $store = $this->getDocumentStore();
@@ -265,5 +274,165 @@ class WhatChangedForTest extends RemoteTestBase
         } finally {
             $store->close();
         }
+    }
+
+    public function testWhatChangedForRemovedField(): void
+    {
+        $this->preserveDocumentPropertiesNotFoundOnModel = false;
+        $store = $this->getDocumentStore();
+        try {
+            $newSession = $store->openSession();
+            try {
+                $nameAndAge = new NameAndAge();
+                $nameAndAge->setName("Toli");
+                $nameAndAge->setAge(5);
+                $newSession->store($nameAndAge, "users/1");
+
+                $this->assertCount(1, $newSession->advanced()->whatChangedFor($nameAndAge));
+                $newSession->saveChanges();
+            } finally {
+                $newSession->close();
+            }
+
+            $newSession = $store->openSession();
+            try {
+                $user = $newSession->load(BasicAge::class, "users/1");
+                $changes = $newSession->advanced()->whatChangedFor($user);
+                $this->assertCount(1, $changes);
+                $this->assertTrue($changes[0]->getChange()->isRemovedField());
+                $newSession->saveChanges();
+            } finally {
+                $newSession->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testWhatChangedForChangeField(): void
+    {
+        $this->preserveDocumentPropertiesNotFoundOnModel = false;
+        $store = $this->getDocumentStore();
+        try {
+            $newSession = $store->openSession();
+            try {
+                $basicAge = new BasicAge();
+                $basicAge->setAge(5);
+                $newSession->store($basicAge, "users/1");
+
+                $this->assertCount(1, $newSession->advanced()->whatChangedFor($basicAge));
+                $newSession->saveChanges();
+            } finally {
+                $newSession->close();
+            }
+
+            $newSession = $store->openSession();
+            try {
+                $user = $newSession->load(IntNumber::class, "users/1");
+                $changes = $newSession->advanced()->whatChangedFor($user);
+                $this->assertCount(2, $changes);
+                $this->assertTrue($changes[0]->getChange()->isRemovedField());
+                $this->assertTrue($changes[1]->getChange()->isNewField());
+                $newSession->saveChanges();
+            } finally {
+                $newSession->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testWhatChangedForRemovingAndAddingSameAmountOfFieldsToObjectShouldWork(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $docId = "d/1";
+            $session = $store->openSession();
+            try {
+                $d = new Doc();
+                $session->store($d, $docId);
+                $meta = $session->advanced()->getMetadataFor($d);
+                $meta->put("Test-A", ["a", "a", "a"]);
+                $meta->put("Test-C", ["c", "c", "c"]);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $d = $session->load(Doc::class, $docId);
+                $meta = $session->advanced()->getMetadataFor($d);
+                $meta->put("Test-A", ["b", "a", "c"]);
+
+                $changes = $session->advanced()->whatChangedFor($d);
+                $this->assertCount(2, $changes);
+                $this->assertTrue($changes[0]->getChange()->isArrayValueChanged());
+                $this->assertEquals("Test-A", $changes[0]->getFieldName());
+                $this->assertTrue($changes[1]->getChange()->isArrayValueChanged());
+                $this->assertEquals("Test-A", $changes[1]->getFieldName());
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $d = $session->load(Doc::class, $docId);
+                $meta = $session->advanced()->getMetadataFor($d);
+                $meta->remove("Test-A");
+
+                $changes = $session->advanced()->whatChangedFor($d);
+                $this->assertCount(1, $changes);
+                $this->assertTrue($changes[0]->getChange()->isRemovedField());
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $d = $session->load(Doc::class, $docId);
+                $meta = $session->advanced()->getMetadataFor($d);
+                $meta->remove("Test-A");
+                $meta->remove("Test-C");
+                $meta->put("Test-B", ["b", "b", "b"]);
+                $meta->put("Test-D", ["d", "d", "d"]);
+
+                $changes = $this->changeTypesByFieldName($session->advanced()->whatChangedFor($d));
+                $this->assertCount(4, $changes);
+                $this->assertTrue($changes["Test-A"]->isRemovedField());
+                $this->assertTrue($changes["Test-C"]->isRemovedField());
+                $this->assertTrue($changes["Test-B"]->isNewField());
+                $this->assertTrue($changes["Test-D"]->isNewField());
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $d = $session->load(Doc::class, $docId);
+                $meta = $session->advanced()->getMetadataFor($d);
+                $meta->remove("Test-A");
+                $meta->put("Test-B", ["b", "b", "b"]);
+
+                $changes = $this->changeTypesByFieldName($session->advanced()->whatChangedFor($d));
+                $this->assertTrue($changes["Test-A"]->isRemovedField());
+                $this->assertTrue($changes["Test-B"]->isNewField());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function changeTypesByFieldName(iterable $changes): array
+    {
+        $result = [];
+        foreach ($changes as $change) {
+            $this->assertArrayNotHasKey($change->getFieldName(), $result);
+            $result[$change->getFieldName()] = $change->getChange();
+        }
+        return $result;
     }
 }

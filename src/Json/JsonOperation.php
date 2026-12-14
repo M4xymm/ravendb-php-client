@@ -289,9 +289,9 @@ class JsonOperation
 
         $intersectKeys = array_intersect_key($oldArray, $newArray);
 
-        foreach ($intersectKeys as $propName => $value) {
-            $oldArrayItem = $oldArray[$propName];
-            $newArrayItem = $newArray[$propName];
+        foreach ($intersectKeys as $index => $value) {
+            $oldArrayItem = $oldArray[$index];
+            $newArrayItem = $newArray[$index];
 
             $oldArrayItemIsArray = JsonArray::isArray($oldArrayItem);
             $newArrayItemIsArray = JsonArray::isArray($newArrayItem);
@@ -299,7 +299,7 @@ class JsonOperation
             if ($oldArrayItemIsArray) {
                 if ($newArrayItemIsArray) {
                     $dcs = self::extractJsonArrayChanges(
-                            self::addIndexFieldPath($fieldPath, $propName),
+                            self::addIndexFieldPath($fieldPath, $index),
                             $oldArrayItem,
                             $newArrayItem,
                             $propName
@@ -311,7 +311,7 @@ class JsonOperation
                     $docChanges->append(
                         DocumentsChanges::new(
                             ChangeType::arrayValueChanged(),
-                            self::addIndexFieldPath($fieldPath, $propName),
+                            self::addIndexFieldPath($fieldPath, $index),
                             $propName,
                             $newArrayItem,
                             $oldArrayItem
@@ -323,7 +323,7 @@ class JsonOperation
                     $docChanges->append(
                         DocumentsChanges::new(
                             ChangeType::arrayValueAdded(),
-                            self::addIndexFieldPath($fieldPath, $propName),
+                            self::addIndexFieldPath($fieldPath, $index),
                             $propName,
                             $newArrayItem,
                             $oldArrayItem
@@ -336,7 +336,7 @@ class JsonOperation
                         $docChanges->append(
                             DocumentsChanges::new(
                                 ChangeType::arrayValueChanged(),
-                                self::addIndexFieldPath($fieldPath, $propName),
+                                self::addIndexFieldPath($fieldPath, $index),
                                 $propName,
                                 $newArrayItem,
                                 $oldArrayItem
@@ -345,7 +345,7 @@ class JsonOperation
                     }
                 } else {
                     $dcs = self::extractChangesFromJson(
-                        self::addIndexFieldPath($fieldPath, $propName),
+                        self::addIndexFieldPath($fieldPath, $index),
                         $oldArrayItem,
                         $newArrayItem
                     );
@@ -358,7 +358,7 @@ class JsonOperation
 
         $removedFieldsKeys = array_diff_key($oldArray, $newArray);
 
-        foreach ($removedFieldsKeys as $propName => $oldArrayItem) {
+        foreach ($removedFieldsKeys as $oldArrayItem) {
             $docChanges->append(
                 DocumentsChanges::new(
                     ChangeType::arrayValueRemoved(),
@@ -371,7 +371,7 @@ class JsonOperation
         }
 
         $newFieldsKeys = array_diff_key($newArray, $oldArray);
-        foreach ($newFieldsKeys as $propName => $newArrayItem) {
+        foreach ($newFieldsKeys as $newArrayItem) {
             $docChanges->append(
                 DocumentsChanges::new(
                     ChangeType::arrayValueAdded(),
