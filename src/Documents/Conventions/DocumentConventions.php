@@ -12,6 +12,7 @@ use RavenDB\Exceptions\RavenException;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Extensions\EntityMapper;
 use RavenDB\Extensions\JsonExtensions;
+use RavenDB\Extensions\PropertyNameConventionConverter;
 use RavenDB\Http\LoadBalanceBehavior;
 use RavenDB\Http\ReadBalanceBehavior;
 use RavenDB\Type\Duration;
@@ -19,6 +20,7 @@ use RavenDB\Utils\ClassUtils;
 use RavenDB\Utils\StringUtils;
 use ReflectionClass;
 use ReflectionException;
+use ReflectionProperty;
 use RuntimeException;
 use Throwable;
 use RavenDB\Documents\Operations\Configuration\ClientConfiguration;
@@ -75,6 +77,8 @@ class DocumentConventions
     private SessionPatchBehavior $sessionPatchBehavior = SessionPatchBehavior::JsonPatch;
     private OperationStatusFetchMode $operationStatusFetchMode = OperationStatusFetchMode::ChangesApi;
     private bool $preserveDocumentPropertiesNotFoundOnModel = true;
+    private ?Closure $propertyNameConverter = null;
+    private Closure $shouldApplyPropertyNameConverter;
     private bool $addIdFieldToDynamicObjects = true;
 
     protected ?string $identityPartsSeparator = null; // @todo: check if this is ok?
@@ -236,6 +240,7 @@ class DocumentConventions
         $this->maxHttpCacheSize = 128 * 1024 * 1024;
 
         $this->entityMapper = JsonExtensions::getDefaultEntityMapper();
+        $this->shouldApplyPropertyNameConverter = Closure::fromCallable([self::class, 'defaultShouldApplyPropertyNameConverter']);
 
 //        _aggressiveCache = new AggressiveCacheConventions(this);
         $this->firstBroadcastAttemptTimeout = Duration::ofSeconds(5);
@@ -780,6 +785,66 @@ class DocumentConventions
     {
         $this->assertNotFrozen();
         $this->preserveDocumentPropertiesNotFoundOnModel = $preserveDocumentPropertiesNotFoundOnModel;
+    }
+
+    /**
+     * @return Closure|null fn(ReflectionProperty $property): string
+     */
+    public function getPropertyNameConverter(): ?Closure
+    {
+        return $this->propertyNameConverter;
+    }
+
+    /**
+     * Converts entity property names when serializing entities and when building projections from a class.
+     * Field names passed to queries and patches as strings are used as given.
+     *
+     * @param Closure|null $propertyNameConverter fn(ReflectionProperty $property): string
+     */
+    public function setPropertyNameConverter(?Closure $propertyNameConverter): void
+    {
+        $this->assertNotFrozen();
+        $this->propertyNameConverter = $propertyNameConverter;
+
+        if ($propertyNameConverter !== null && $this->entityMapper === JsonExtensions::getDefaultEntityMapper()) {
+            $this->entityMapper = JsonExtensions::createDefaultEntityMapper([], [], new PropertyNameConventionConverter($this));
+        }
+    }
+
+    /**
+     * @return Closure fn(ReflectionProperty $property): bool
+     */
+    public function getShouldApplyPropertyNameConverter(): Closure
+    {
+        return $this->shouldApplyPropertyNameConverter;
+    }
+
+    /**
+     * @param Closure $shouldApplyPropertyNameConverter fn(ReflectionProperty $property): bool
+     */
+    public function setShouldApplyPropertyNameConverter(Closure $shouldApplyPropertyNameConverter): void
+    {
+        $this->assertNotFrozen();
+        $this->shouldApplyPropertyNameConverter = $shouldApplyPropertyNameConverter;
+    }
+
+    public static function defaultShouldApplyPropertyNameConverter(ReflectionProperty $property): bool
+    {
+        return !str_starts_with($property->getDeclaringClass()->getName(), 'RavenDB\\');
+    }
+
+    public function getConvertedPropertyNameFor(string $propertyName, ?string $className): string
+    {
+        if ($this->propertyNameConverter === null || $className === null || !property_exists($className, $propertyName)) {
+            return $propertyName;
+        }
+
+        $property = new ReflectionProperty($className, $propertyName);
+        if (!($this->shouldApplyPropertyNameConverter)($property)) {
+            return $propertyName;
+        }
+
+        return ($this->propertyNameConverter)($property);
     }
 
     /**

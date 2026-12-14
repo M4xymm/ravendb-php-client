@@ -243,9 +243,7 @@ class EntityToJson
             return false;
         }
 
-        if (array_key_exists($identityProperty, $document)) {
-            unset($document[$identityProperty]);
-        }
+        unset($document[$conventions->getConvertedPropertyNameFor($identityProperty, $className)]);
 
         return true;
     }
