@@ -37,6 +37,11 @@ class EntityMapper extends Serializer
     }
 
 
+    public function convertPropertyName(string $propertyName, string $className): string
+    {
+        return $this->dotNetNamingConvertor?->normalize($propertyName, $className) ?? $propertyName;
+    }
+
     public function setDotNetNamingConvertor(DotNetNamingConverter $dotNetNamingConvertor)
     {
         $this->dotNetNamingConvertor = $dotNetNamingConvertor;

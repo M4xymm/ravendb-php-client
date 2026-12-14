@@ -1723,8 +1723,9 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
         }
 
         foreach ($this->rootTypes as $rootType) {
-            $identityProperty = $this->theSession->getConventions()->getIdentityProperty($rootType);
-            if ($identityProperty != null && strcmp($identityProperty, $fieldName) == 0) {
+            $conventions = $this->theSession->getConventions();
+            $identityProperty = $conventions->getIdentityProperty($rootType);
+            if ($identityProperty != null && strcmp($conventions->getConvertedPropertyNameFor($identityProperty, $rootType), $fieldName) == 0) {
                 return DocumentsIndexingFields::DOCUMENT_ID_FIELD_NAME;
             }
         }
