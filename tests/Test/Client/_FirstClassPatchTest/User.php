@@ -11,6 +11,7 @@ class User
 
     /** @var int[]  */
     private array $numbers = [];
+    private int $count = 0;
 
     public function getStuff(): ?StuffArray
     {
@@ -40,5 +41,15 @@ class User
     public function setNumbers(array $numbers): void
     {
         $this->numbers = $numbers;
+    }
+
+    public function getCount(): int
+    {
+        return $this->count;
+    }
+
+    public function setCount(int $count): void
+    {
+        $this->count = $count;
     }
 }
