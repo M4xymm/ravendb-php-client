@@ -3,6 +3,9 @@
 namespace tests\RavenDB\Test\Client\Lazy;
 
 use tests\RavenDB\Infrastructure\Entity\Company;
+use tests\RavenDB\Test\Client\Lazy\_LazyTest\Contact;
+use tests\RavenDB\Test\Client\Lazy\_LazyTest\ContactDto;
+use tests\RavenDB\Test\Client\Lazy\_LazyTest\Detail;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
 
@@ -259,6 +262,60 @@ class LazyTest extends RemoteTestBase
                 $this->assertNull($u2->getValue()["users/2"]);
 
                 $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testLazyLoadById(): void
+    {
+        $store = $this->getDocumentStore('proj_' . bin2hex(random_bytes(4)));
+        try {
+            $session = $store->openSession();
+            try {
+                $detail1 = new Detail();
+                $detail1->setName('Detail 1');
+                $detail2 = new Detail();
+                $detail2->setName('Detail 2');
+                $session->store($detail1);
+                $session->store($detail2);
+                $session->saveChanges();
+
+                $contact = new Contact();
+                $contact->setId('contacts/1');
+                $contact->setName('Contact 1');
+                $contact->setDetailIds([$detail1->getId(), $detail2->getId()]);
+                $session->store($contact);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $contactViewModel = $session->advanced()->rawQuery(ContactDto::class, '
+from Contacts as contact
+where id(contact) = $id
+load contact.detailIds as details[]
+select {
+    contactId: id(contact),
+    contactName: contact.name,
+    contactDetails: details
+}')
+                    ->addParameter('id', 'contacts/1')
+                    ->lazily();
+
+                $contactDto = $contactViewModel->getValue()[0];
+                $oldRequestCount = $session->advanced()->getNumberOfRequests();
+
+                $this->assertCount(2, $contactDto->getContactDetails());
+                foreach ($contactDto->getContactDetails() as $detail) {
+                    $this->assertNotNull($detail->getId());
+                }
+                $this->assertEquals($oldRequestCount, $session->advanced()->getNumberOfRequests());
             } finally {
                 $session->close();
             }

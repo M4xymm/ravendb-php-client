@@ -7,6 +7,7 @@ use RavenDB\Constants\DocumentsMetadata;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
+use RavenDB\Extensions\EntityIdentityDenormalizer;
 use RavenDB\Extensions\EntityMapper;
 use RavenDB\Extensions\NormalizedJsonObject;
 use RavenDB\Extensions\UnitEnumNormalizer;
@@ -165,6 +166,8 @@ class EntityToJson
 
             $defaultValue = InMemoryDocumentSessionOperations::getDefaultValue($entityType);
             $entity = $defaultValue;
+            $mapper = $this->session->getConventions()->getEntityMapper();
+            $identityContext = EntityIdentityDenormalizer::context($this->session->getGenerateEntityIdOnTheClient());
 
             //TODO: if track! -> RegisterMissingProperties
 
@@ -172,7 +175,7 @@ class EntityToJson
             if ($documentType != null) {
                 $type = $this->session->getConventions()->getPhpClassByName($documentType);
                 if (is_subclass_of($type, $entityType)) {
-                    $entity = $this->session->getConventions()->getEntityMapper()->denormalize($document, $type);
+                    $entity = $mapper->denormalize($document, $type, null, $identityContext);
                 }
             }
 
@@ -181,7 +184,7 @@ class EntityToJson
             }
 
             if ($entity == $defaultValue) {
-                $entity = $this->session->getConventions()->getEntityMapper()->denormalize($document, $entityType, 'json');
+                $entity = $mapper->denormalize($document, $entityType, 'json', $identityContext);
             }
 
             if ($trackEntity && $this->session->getConventions()->isPreserveDocumentPropertiesNotFoundOnModel()) {

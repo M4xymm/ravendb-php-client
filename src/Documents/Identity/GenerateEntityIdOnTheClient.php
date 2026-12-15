@@ -3,6 +3,8 @@
 namespace RavenDB\Documents\Identity;
 
 use RavenDB\Type\StringArray;
+use ReflectionNamedType;
+use ReflectionProperty;
 use stdClass;
 use Throwable;
 use InvalidArgumentException;
@@ -133,6 +135,17 @@ class GenerateEntityIdOnTheClient
     /**
      * Tries to set the identity property
      */
+    public function hasStringIdentityProperty(object $entity): bool
+    {
+        $identityProperty = $this->conventions->getIdentityProperty(get_class($entity));
+        if ($identityProperty === null || !property_exists($entity, $identityProperty)) {
+            return false;
+        }
+
+        $type = (new ReflectionProperty($entity, $identityProperty))->getType();
+        return $type === null || ($type instanceof ReflectionNamedType && $type->getName() === 'string');
+    }
+
     public function trySetIdentity(object &$entity, string $id, bool $isProjection = false): void
     {
         $this->trySetIdentityInternal($entity, $id, $isProjection);

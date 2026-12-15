@@ -139,6 +139,54 @@ class EmptyMapTest extends RemoteTestBase
         }
     }
 
+    public function testStdClassAndArrayObjectPropertiesRoundTrip(): void
+    {
+        $store = $this->getDocumentStore('proj_' . bin2hex(random_bytes(4)));
+        try {
+            $session = $store->openSession();
+            try {
+                $filled = new DynamicItem();
+                $filled->setExtra((object) ['color' => 'red', 'size' => 2]);
+                $filled->setBag(new \ArrayObject(['a' => 1, 'b' => 'two']));
+                $session->store($filled, 'dynamicItems/filled');
+
+                $empty = new DynamicItem();
+                $empty->setExtra(new \stdClass());
+                $empty->setBag(new \ArrayObject());
+                $session->store($empty, 'dynamicItems/empty');
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $filled = $session->load(DynamicItem::class, 'dynamicItems/filled');
+                $this->assertEquals((object) ['color' => 'red', 'size' => 2], $filled->getExtra());
+                $this->assertSame(['a' => 1, 'b' => 'two'], $filled->getBag()->getArrayCopy());
+
+                $empty = $session->load(DynamicItem::class, 'dynamicItems/empty');
+                $this->assertEquals(new \stdClass(), $empty->getExtra());
+                $this->assertCount(0, $empty->getBag());
+
+                $this->assertFalse($session->advanced()->hasChanges());
+                $filled->getExtra()->color = 'blue';
+                $this->assertTrue($session->advanced()->hasChanges());
+
+                $projected = $session->advanced()
+                    ->rawQuery(\stdClass::class, 'from DynamicItems as i where id() = $id select { color: i.extra.color, b: i.bag.b }')
+                    ->addParameter('id', 'dynamicItems/filled')
+                    ->waitForNonStaleResults()
+                    ->toList();
+                $this->assertEquals([(object) ['color' => 'red', 'b' => 'two']], $projected);
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
     private function storedType($store, string $id, string $field): string
     {
         $session = $store->openSession();
