@@ -3,6 +3,8 @@
 namespace RavenDB\Extensions;
 
 use RavenDB\Type\ExtendedArrayObject;
+use RavenDB\Type\ObjectMap;
+use RavenDB\Type\StringMap;
 use RavenDB\Type\TypedArray;
 use RavenDB\Type\TypedMap;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
@@ -51,7 +53,8 @@ class ExtendedObjectArrayNormalizer implements
     public function normalize(mixed $object, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         if (count($object) == 0) {
-            return null;
+            $isMap = $object instanceof ObjectMap || $object instanceof StringMap;
+            return $isMap ? NormalizedJsonObject::forEmptyMap($context) : null;
         }
 
         $result = [];

@@ -29,10 +29,6 @@ class PutDocumentCommand extends RavenCommand
             throw new InvalidArgumentException("Id cannot be null");
         }
 
-        if (($document == null) || empty($document)) {
-            throw new InvalidArgumentException("Document cannot be null");
-        }
-
         $this->id = $idOrCopy;
         $this->changeVector = $changeVector;
         $this->document = $document;
@@ -46,7 +42,7 @@ class PutDocumentCommand extends RavenCommand
     public function createRequest(ServerNode $serverNode): HttpRequestInterface
     {
         $options = [
-            'json' => $this->document,
+            'json' => $this->document ?: new \stdClass(),
             'headers' => [
                 'Content-Type' => 'application/json'
             ]

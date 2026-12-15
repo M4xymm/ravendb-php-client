@@ -71,6 +71,11 @@ class JsonOperation
         return $docChanges;
     }
 
+    private static function plainJson(mixed $value): mixed
+    {
+        return $value instanceof \ArrayObject ? $value->getArrayCopy() : $value;
+    }
+
     /**
      * @throws IllegalArgumentException
      */
@@ -100,8 +105,8 @@ class JsonOperation
                 return true;
             }
 
-            $newProp = $newJson[$prop];
-            $oldProp = $originalJson[$prop];
+            $newProp = self::plainJson($newJson[$prop]);
+            $oldProp = self::plainJson($originalJson[$prop]);
 
             switch (gettype($newProp)) {
                 case "integer":
@@ -181,8 +186,8 @@ class JsonOperation
                 continue;
             }
 
-            $newValue = $newJson[$prop];
-            $oldValue = $originalJson[$prop];
+            $newValue = self::plainJson($newJson[$prop]);
+            $oldValue = self::plainJson($originalJson[$prop]);
 
             switch (gettype($newValue)) {
                 case "integer":
@@ -290,8 +295,8 @@ class JsonOperation
         $intersectKeys = array_intersect_key($oldArray, $newArray);
 
         foreach ($intersectKeys as $index => $value) {
-            $oldArrayItem = $oldArray[$index];
-            $newArrayItem = $newArray[$index];
+            $oldArrayItem = self::plainJson($oldArray[$index]);
+            $newArrayItem = self::plainJson($newArray[$index]);
 
             $oldArrayItemIsArray = JsonArray::isArray($oldArrayItem);
             $newArrayItemIsArray = JsonArray::isArray($newArrayItem);

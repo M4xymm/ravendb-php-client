@@ -68,7 +68,7 @@ class TypedArrayNormalizer implements
         }
 
         if (count($object) == 0) {
-            return null;
+            return $object instanceof TypedMap ? NormalizedJsonObject::forEmptyMap($context) : null;
         }
 
         $result = [];

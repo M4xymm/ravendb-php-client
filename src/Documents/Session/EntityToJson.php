@@ -8,6 +8,7 @@ use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Extensions\EntityMapper;
+use RavenDB\Extensions\NormalizedJsonObject;
 use RavenDB\Extensions\UnitEnumNormalizer;
 use Symfony\Component\Serializer\Exception\ExceptionInterface;
 use Symfony\Component\Serializer\Serializer;
@@ -78,7 +79,8 @@ class EntityToJson
         $mapper = $conventions->getEntityMapper();
 
         $jsonNode = $mapper->normalize($entity, null, [
-            UnitEnumNormalizer::SAVE_ENUMS_AS_INTEGERS => $conventions->isSaveEnumsAsIntegers()
+            UnitEnumNormalizer::SAVE_ENUMS_AS_INTEGERS => $conventions->isSaveEnumsAsIntegers(),
+            NormalizedJsonObject::EMPTY_MAPS_AS_OBJECTS => true,
         ]);
 
         self::writeMetadata($mapper, $jsonNode, $documentInfo);
