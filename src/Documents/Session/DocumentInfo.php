@@ -7,7 +7,7 @@ use RavenDB\Exceptions\IllegalStateException;
 
 class DocumentInfo
 {
-    private string $id;
+    private ?string $id = null;
 
     private ?string $changeVector;
     private ConcurrencyCheckMode $concurrencyCheckMode;
@@ -59,12 +59,12 @@ class DocumentInfo
     }
 
 
-    public function getId(): string
+    public function getId(): ?string
     {
         return $this->id;
     }
 
-    public function setId(string $id): void
+    public function setId(?string $id): void
     {
         $this->id = $id;
     }

@@ -749,9 +749,9 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
      * @param string $id Document id to check
      * @return bool true is document is deleted
      */
-    public function isDeleted(string $id): bool
+    public function isDeleted(?string $id): bool
     {
-        return $this->knownMissingIndex($id) !== false;
+        return $id !== null && $this->knownMissingIndex($id) !== false;
     }
 
     /**
@@ -1127,7 +1127,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
         }
 
 
-        if ($this->deferredCommandsMap->hasKeyWith($id, CommandType::clientAnyCommand(), null)) {
+        if ($id !== null && $this->deferredCommandsMap->hasKeyWith($id, CommandType::clientAnyCommand(), null)) {
             throw new IllegalStateException(
                 "Can't store document, there is a deferred command registered for this document in the session."
                 . " Document id: " . $id
@@ -1167,7 +1167,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
         $this->storeEntityInUnitOfWork($id, $entity, $changeVector, $metadata, $forceConcurrencyCheck);
     }
 
-    abstract protected function generateId(?object $entity): string;
+    abstract protected function generateId(?object $entity): ?string;
 
     private function rememberEntityForDocumentIdGeneration(object $entity)
     {
@@ -1213,7 +1213,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
     /**
      * @throws NonUniqueObjectException
      */
-    protected function assertNoNonUniqueInstance(object $entity, string $id): void
+    protected function assertNoNonUniqueInstance(object $entity, ?string $id): void
     {
         if (empty($id)
             || $id[strlen($id) - 1] == '|'
@@ -1471,7 +1471,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
                     continue;
                 }
 
-                $commandIndex = $this->deferredCommandsMap->getIndexFor($entity->getValue()->getId(), CommandType::clientModifyDocumentCommand(), null);
+                $commandIndex = $entity->getValue()->getId() === null ? null : $this->deferredCommandsMap->getIndexFor($entity->getValue()->getId(), CommandType::clientModifyDocumentCommand(), null);
                 if ($commandIndex !== null) {
                     $this->throwInvalidModifiedDocumentWithDeferredCommand($this->deferredCommandsMap->get($commandIndex));
                 }
@@ -1800,15 +1800,12 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
         $documentInfo = $this->documentsByEntity->get($entity);
         if ($documentInfo != null) {
             $this->documentsByEntity->evict($entity);
-            $this->documentsById->remove($documentInfo->getId());
-
-            if (array_key_exists($documentInfo->getId(), $this->countersByDocId)) {
-                unset($this->countersByDocId[$documentInfo->getId()]);
+            $id = $documentInfo->getId();
+            if ($id !== null) {
+                $this->documentsById->remove($id);
+                unset($this->countersByDocId[$id], $this->timeSeriesByDocId[$id]);
+                $this->trackedEntities->tryRemove($id);
             }
-            if (array_key_exists($documentInfo->getId(), $this->timeSeriesByDocId)) {
-                unset($this->timeSeriesByDocId[$documentInfo->getId()]);
-            }
-            $this->trackedEntities->tryRemove($documentInfo->getId());
         }
         $this->deletedEntities->evict($entity);
         $this->entityToJson->removeFromMissing($entity);
@@ -2953,7 +2950,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
     }
 
     public
-    function onBeforeConversionToDocumentInvoke(string $id, object $entity): void
+    function onBeforeConversionToDocumentInvoke(?string $id, object $entity): void
     {
         EventHelper::invoke(
             $this->onBeforeConversionToDocument,
@@ -2963,7 +2960,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
     }
 
     public
-    function onAfterConversionToDocumentInvoke(string $id, object $entity, &$document): void
+    function onAfterConversionToDocumentInvoke(?string $id, object $entity, &$document): void
     {
         if (!$this->onAfterConversionToDocument->isEmpty()) {
             $eventArgs = new AfterConversionToDocumentEventArgs($this, $id, $entity, $document);

@@ -6,18 +6,18 @@ use RavenDB\Primitives\EventArgs;
 
 class BeforeConversionToDocumentEventArgs extends EventArgs
 {
-    private string $id;
+    private ?string $id;
     private object $entity;
     private InMemoryDocumentSessionOperations $session;
 
-    public function __construct(InMemoryDocumentSessionOperations $session, string $id, object $entity)
+    public function __construct(InMemoryDocumentSessionOperations $session, ?string $id, object $entity)
     {
         $this->session = $session;
         $this->id = $id;
         $this->entity = $entity;
     }
 
-    public function getId(): string
+    public function getId(): ?string
     {
         return $this->id;
     }

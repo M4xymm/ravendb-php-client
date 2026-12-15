@@ -250,7 +250,7 @@ class DocumentSession extends InMemoryDocumentSessionOperations implements
     /**
      * Generates the document ID.
      */
-    protected function generateId(?object $entity): string
+    protected function generateId(?object $entity): ?string
     {
         return $this->getConventions()->generateDocumentId($this->getDatabaseName(), $entity);
     }
