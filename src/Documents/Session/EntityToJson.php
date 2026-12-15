@@ -59,6 +59,9 @@ class EntityToJson
         }
 
         $document = $this->convertEntityToJsonInternal($entity, $this->session->getConventions(), $documentInfo);
+        if ($document instanceof NormalizedJsonObject) {
+            $document = $document->getArrayCopy();
+        }
 
         if ($this->missingDictionary->hasKey($entity)) {
             $document += $this->missingDictionary->get($entity);
@@ -81,12 +84,12 @@ class EntityToJson
 
         $jsonNode = $mapper->normalize($entity, null, [
             UnitEnumNormalizer::SAVE_ENUMS_AS_INTEGERS => $conventions->isSaveEnumsAsIntegers(),
-            NormalizedJsonObject::EMPTY_MAPS_AS_OBJECTS => true,
+            NormalizedJsonObject::MAPS_AS_OBJECTS => true,
         ]);
 
         self::writeMetadata($mapper, $jsonNode, $documentInfo);
 
-        if ($removeIdentityProperty) {
+        if ($removeIdentityProperty && is_array($jsonNode)) {
             self::tryRemoveIdentityProperty($jsonNode, get_class($entity), $conventions, $entity instanceof stdClass);
         }
 

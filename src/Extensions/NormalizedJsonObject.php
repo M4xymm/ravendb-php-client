@@ -7,10 +7,15 @@ namespace RavenDB\Extensions;
  */
 final class NormalizedJsonObject extends \ArrayObject
 {
-    public const EMPTY_MAPS_AS_OBJECTS = 'raven_empty_maps_as_objects';
+    public const MAPS_AS_OBJECTS = 'raven_maps_as_objects';
+
+    public static function isEnabled(array $context): bool
+    {
+        return $context[self::MAPS_AS_OBJECTS] ?? false;
+    }
 
     public static function forEmptyMap(array $context): ?self
     {
-        return ($context[self::EMPTY_MAPS_AS_OBJECTS] ?? false) ? new self() : null;
+        return self::isEnabled($context) ? new self() : null;
     }
 }

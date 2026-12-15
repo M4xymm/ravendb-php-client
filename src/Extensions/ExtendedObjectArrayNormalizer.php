@@ -52,8 +52,8 @@ class ExtendedObjectArrayNormalizer implements
 
     public function normalize(mixed $object, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
+        $isMap = $object instanceof ObjectMap || $object instanceof StringMap;
         if (count($object) == 0) {
-            $isMap = $object instanceof ObjectMap || $object instanceof StringMap;
             return $isMap ? NormalizedJsonObject::forEmptyMap($context) : null;
         }
 
@@ -61,6 +61,11 @@ class ExtendedObjectArrayNormalizer implements
         foreach ($object as $key => $item) {
             $result[$key] = $this->normalizer->normalize($item, $format, $context);
         }
+
+        if ($isMap && array_is_list($result) && NormalizedJsonObject::isEnabled($context)) {
+            return new NormalizedJsonObject($result);
+        }
+
         return $result;
     }
 

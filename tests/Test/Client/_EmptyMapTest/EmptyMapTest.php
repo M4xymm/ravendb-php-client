@@ -24,6 +24,13 @@ class EmptyMapTest extends RemoteTestBase
                 $filled = new Item();
                 $filled->setAttributes(ObjectMap::fromArray(['color' => 'red', '1' => 'one']));
                 $session->store($filled, 'items/filled');
+
+                $listKeys = new Item();
+                $listKeys->setAttributes(ObjectMap::fromArray(['a', 'b']));
+                $children = new ItemMap();
+                $children->offsetSet(0, new Item());
+                $listKeys->setChildren($children);
+                $session->store($listKeys, 'items/listKeys');
                 $session->saveChanges();
                 $this->assertFalse($session->advanced()->hasChanges());
             } finally {
@@ -43,6 +50,8 @@ class EmptyMapTest extends RemoteTestBase
             $this->assertSame('object', $this->storedType($store, 'items/empty', 'children'));
             $this->assertSame('object', $this->storedType($store, 'items/filled', 'attributes'));
             $this->assertSame('object', $this->storedType($store, 'items/bulk', 'attributes'));
+            $this->assertSame('object', $this->storedType($store, 'items/listKeys', 'attributes'));
+            $this->assertSame('object', $this->storedType($store, 'items/listKeys', 'children'));
 
             $session = $store->openSession();
             try {
@@ -55,9 +64,16 @@ class EmptyMapTest extends RemoteTestBase
                 $filled = $session->load(Item::class, 'items/filled');
                 $this->assertSame(['color' => 'red', 1 => 'one'], $filled->getAttributes()->getArrayCopy());
 
+                $listKeys = $session->load(Item::class, 'items/listKeys');
+                $this->assertSame(['a', 'b'], $listKeys->getAttributes()->getArrayCopy());
+                $this->assertInstanceOf(Item::class, $listKeys->getChildren()[0]);
+
                 $this->assertFalse($session->advanced()->hasChanges());
                 $filled->getAttributes()->offsetSet('size', 'L');
                 $this->assertTrue($session->advanced()->hasChanges());
+
+                $listKeys->getAttributes()->offsetSet(2, 'c');
+                $this->assertArrayHasKey('items/listKeys', $session->advanced()->whatChanged());
             } finally {
                 $session->close();
             }
@@ -141,7 +157,7 @@ class EmptyMapTest extends RemoteTestBase
 
     public function testStdClassAndArrayObjectPropertiesRoundTrip(): void
     {
-        $store = $this->getDocumentStore('proj_' . bin2hex(random_bytes(4)));
+        $store = $this->getDocumentStore('sgap_' . bin2hex(random_bytes(4)));
         try {
             $session = $store->openSession();
             try {
@@ -158,6 +174,9 @@ class EmptyMapTest extends RemoteTestBase
             } finally {
                 $session->close();
             }
+
+            $this->assertSame('object', $this->storedType($store, 'dynamicItems/empty', 'extra', 'DynamicItems'));
+            $this->assertSame('object', $this->storedType($store, 'dynamicItems/empty', 'bag', 'DynamicItems'));
 
             $session = $store->openSession();
             try {
@@ -187,13 +206,13 @@ class EmptyMapTest extends RemoteTestBase
         }
     }
 
-    private function storedType($store, string $id, string $field): string
+    private function storedType($store, string $id, string $field, string $collection = 'Items'): string
     {
         $session = $store->openSession();
         try {
             $kind = 'Array.isArray(i.' . $field . ') ? "array" : typeof i.' . $field;
             return $session->advanced()
-                ->rawQuery(StoredKind::class, 'from Items as i where id() = $id select { kind: ' . $kind . ' }')
+                ->rawQuery(StoredKind::class, 'from ' . $collection . ' as i where id() = $id select { kind: ' . $kind . ' }')
                 ->addParameter('id', $id)
                 ->waitForNonStaleResults()
                 ->single()

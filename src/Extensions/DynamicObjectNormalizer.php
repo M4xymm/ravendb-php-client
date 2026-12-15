@@ -6,9 +6,22 @@ use ArrayObject;
 use RavenDB\Constants\DocumentsMetadata;
 use stdClass;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
-class DynamicObjectDenormalizer implements DenormalizerInterface
+class DynamicObjectNormalizer implements DenormalizerInterface, NormalizerInterface
 {
+    public function normalize(mixed $data, ?string $format = null, array $context = []): NormalizedJsonObject
+    {
+        return new NormalizedJsonObject();
+    }
+
+    public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
+    {
+        return NormalizedJsonObject::isEnabled($context)
+            && ($data instanceof stdClass || (is_object($data) && $data::class === ArrayObject::class))
+            && (array) $data === [];
+    }
+
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
         unset($data[DocumentsMetadata::KEY]);
