@@ -2,6 +2,7 @@
 
 namespace tests\RavenDB\Test\Issues\RavenDB921Test;
 
+use RavenDB\Constants\DocumentsIndexingFields;
 use RavenDB\Documents\Indexes\IndexDefinition;
 use RavenDB\Documents\Operations\Indexes\PutIndexesOperation;
 use RavenDB\Documents\Queries\Query;
@@ -38,6 +39,38 @@ class RavenDB921Test extends RemoteTestBase
                 $session->close();
             }
             $this->assertEquals(1500, $count);
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testLowLevelRemoteStream(): void
+    {
+        $store = $this->getDocumentStore("t17a_921_low_level_stream");
+        try {
+            (new Users_ByActive())->execute($store);
+
+            $session = $store->openSession();
+            try {
+                for ($i = 0; $i < 1500; $i++) {
+                    $session->store(new User());
+                }
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $this->waitForIndexing($store);
+
+            $session = $store->openSession();
+            try {
+                $query = $session->query(User::class, Users_ByActive::class)
+                    ->orderBy(DocumentsIndexingFields::DOCUMENT_ID_FIELD_NAME);
+
+                $this->assertEquals(1500, iterator_count($session->advanced()->stream($query)));
+            } finally {
+                $session->close();
+            }
         } finally {
             $store->close();
         }

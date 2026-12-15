@@ -3,6 +3,8 @@
 namespace tests\RavenDB\Test\Querying\Includes\_IncludesTest;
 
 use RavenDB\Documents\DocumentStore;
+use RavenDB\Documents\DocumentStoreInterface;
+use Ramsey\Uuid\Uuid;
 use tests\RavenDB\RemoteTestBase;
 
 class IncludesTest extends RemoteTestBase
@@ -257,6 +259,175 @@ class IncludesTest extends RemoteTestBase
         } finally {
             $store->close();
         }
+    }
+
+    public function testCanIncludeByPrimaryValueTypeProperty(): void
+    {
+        $store = $this->getDocumentStore("t17a_include_primary_value_type");
+        try {
+            $this->storeCustomerAndOrder($store, self::order("customers/1"));
+
+            $session = $store->openSession();
+            try {
+                $order = $session->include("customerId(customers/)")->load(Order::class, "orders/1234");
+
+                $this->assertNotNull($session->load(Customer::class, $order->getCustomerId()));
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanIncludeByPrimaryValueTypeStringProperty(): void
+    {
+        $store = $this->getDocumentStore("t17a_include_primary_value_type_string");
+        try {
+            $order = new OrderWithCustomerIdString();
+            $order->setCustomerId("customers/1");
+            $this->storeCustomerAndOrder($store, $order);
+
+            $session = $store->openSession();
+            try {
+                $order = $session->include("customerIdString(customers/)")->load(OrderWithCustomerIdString::class, "orders/1234");
+
+                $this->assertNotNull($session->load(Customer::class, $order->getCustomerId()));
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanIncludeByPrimaryListOfValueTypes(): void
+    {
+        $store = $this->getDocumentStore("t17a_include_primary_list_of_value_types");
+        try {
+            $supplierIds = [self::guid(), self::guid(), self::guid()];
+
+            $session = $store->openSession();
+            try {
+                foreach ($supplierIds as $index => $supplierId) {
+                    $supplier = new Supplier();
+                    $supplier->setName(strval($index + 1));
+                    $session->store($supplier, $supplierId);
+                }
+
+                $order = new Order();
+                $order->setSupplierIds($supplierIds);
+                $session->store($order, "orders/1234");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $order = $session->include("supplierIds(suppliers/)")->load(Order::class, "orders/1234");
+
+                $this->assertCount(3, $order->getSupplierIds());
+
+                foreach ($order->getSupplierIds() as $supplierId) {
+                    $this->assertNotNull($session->load(Supplier::class, $supplierId));
+                }
+
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanIncludeBySecondaryValueTypeProperty(): void
+    {
+        $store = $this->getDocumentStore("t17a_include_secondary_value_type");
+        try {
+            $referral = new Referral();
+            $referral->setCustomerId("customers/1");
+            $order = new Order();
+            $order->setRefferal($referral);
+            $this->storeCustomerAndOrder($store, $order);
+
+            $session = $store->openSession();
+            try {
+                $order = $session->include("refferal.customerId(customers/)")->load(Order::class, "orders/1234");
+
+                $this->assertNotNull($session->load(Customer::class, $order->getRefferal()->getCustomerId()));
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanIncludeByListOfSecondaryValueTypeProperty(): void
+    {
+        $store = $this->getDocumentStore("t17a_include_list_of_secondary_value_type");
+        try {
+            $session = $store->openSession();
+            try {
+                $lineItems = new LineItemList();
+                foreach (["1", "2", "3"] as $name) {
+                    $productId = self::guid();
+                    $product = new Product();
+                    $product->setName($name);
+                    $session->store($product, $productId);
+
+                    $lineItem = new LineItem();
+                    $lineItem->setProductId($productId);
+                    $lineItems->append($lineItem);
+                }
+
+                $order = new Order();
+                $order->setLineItems($lineItems);
+                $session->store($order, "orders/1234");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $order = $session->include("lineItems[].productId(products/)")->load(Order::class, "orders/1234");
+
+                $this->assertCount(3, $order->getLineItems());
+
+                foreach ($order->getLineItems() as $lineItem) {
+                    $this->assertNotNull($session->load(Product::class, $lineItem->getProductId()));
+                }
+
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function storeCustomerAndOrder(DocumentStoreInterface $store, Order $order): void
+    {
+        $session = $store->openSession();
+        try {
+            $session->store(new Customer(), "customers/1");
+            $session->store($order, "orders/1234");
+            $session->saveChanges();
+        } finally {
+            $session->close();
+        }
+    }
+
+    private static function guid(): string
+    {
+        return Uuid::uuid4()->toString();
     }
 
     private static function customer(string $name): Customer

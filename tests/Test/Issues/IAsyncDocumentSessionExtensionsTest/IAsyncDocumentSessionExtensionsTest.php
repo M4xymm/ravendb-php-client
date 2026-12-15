@@ -2,12 +2,16 @@
 
 namespace tests\RavenDB\Test\Issues\IAsyncDocumentSessionExtensionsTest;
 
+use RavenDB\Constants\DocumentsMetadata;
+use RavenDB\Documents\Commands\GetDocumentsCommand;
 use RavenDB\Documents\DocumentStoreInterface;
 use RavenDB\Documents\Session\DocumentSessionInterface;
 use tests\RavenDB\RemoteTestBase;
 
 class IAsyncDocumentSessionExtensionsTest extends RemoteTestBase
 {
+    private const MAX_PAGE_SIZE = 2147483647;
+
     public function testCanStreamWithSkip(): void
     {
         $store = $this->getDocumentStore();
@@ -82,12 +86,119 @@ class IAsyncDocumentSessionExtensionsTest extends RemoteTestBase
         }
     }
 
+    public function testCanStreamStartWithAsync2(): void
+    {
+        $store = $this->getDocumentStore("t17a_stream_start_with_command");
+        try {
+            $this->storeUsers($store, 100);
+
+            $results = $this->getDocuments($store, GetDocumentsCommand::withStartWith("users/", null, null, null, 0, self::MAX_PAGE_SIZE, false));
+
+            $this->assertCount(100, $results);
+            $this->assertSortedByDocumentId($results);
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanStreamWithSkipAsync2(): void
+    {
+        $store = $this->getDocumentStore("t17a_stream_skip_command");
+        try {
+            $this->storeUsers($store, 100);
+
+            $results = $this->getDocuments($store, GetDocumentsCommand::withStartWith("users/", null, null, null, 6, self::MAX_PAGE_SIZE, false));
+
+            $this->assertCount(94, $results);
+            $this->assertSortedByDocumentId($results);
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanStreamByLastModifiedOrderAsync(): void
+    {
+        $store = $this->getDocumentStore("t17a_stream_last_modified");
+        try {
+            $this->storeUsers($store, 10);
+
+            $lastModified = [];
+            $session = $store->openSession();
+            try {
+                foreach ($session->advanced()->streamStartingWith(User::class, "") as $result) {
+                    $lastModified[] = $result->getMetadata()->get(DocumentsMetadata::LAST_MODIFIED);
+                    $this->assertInstanceOf(User::class, $result->getDocument());
+                }
+            } finally {
+                $session->close();
+            }
+
+            $this->assertCount(11, $lastModified);
+            $this->assertSortedDescending($lastModified);
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanStreamByLastModifiedOrderAsync2(): void
+    {
+        $store = $this->getDocumentStore("t17a_stream_last_modified_command");
+        try {
+            $this->storeUsers($store, 100);
+
+            $results = $this->getDocuments($store, GetDocumentsCommand::withStartAndPageSize(0, self::MAX_PAGE_SIZE));
+
+            $this->assertCount(101, $results);
+            $this->assertSortedDescending(array_map(fn(array $document) => $document["@metadata"][DocumentsMetadata::LAST_MODIFIED], $results));
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCanStreamStartWithAndStartAfter2(): void
+    {
+        $store = $this->getDocumentStore("t17a_stream_start_after_command");
+        try {
+            $this->storeUsers($store, 100, true);
+
+            $results = $this->getDocuments($store, GetDocumentsCommand::withStartWith("users/", "users/95", null, null, 0, self::MAX_PAGE_SIZE, false));
+
+            $this->assertCount(4, $results);
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function getDocuments(DocumentStoreInterface $store, GetDocumentsCommand $command): array
+    {
+        $store->getRequestExecutor()->execute($command);
+
+        return $command->getResult()->getResults();
+    }
+
+    private function assertSortedByDocumentId(array $documents): void
+    {
+        $previousId = "";
+        foreach ($documents as $document) {
+            $id = $document["@metadata"][DocumentsMetadata::ID];
+            $this->assertLessThan(0, strcasecmp($previousId, $id));
+            $previousId = $id;
+        }
+    }
+
+    private function assertSortedDescending(array $lastModified): void
+    {
+        for ($i = 1; $i < count($lastModified); $i++) {
+            $this->assertGreaterThanOrEqual(0, strcmp($lastModified[$i - 1], $lastModified[$i]));
+        }
+    }
+
     private function getStreamCount(DocumentSessionInterface $session, string $startAfter): int
     {
         return iterator_count($session->advanced()->streamStartingWith(User::class, 'users/', startAfter: $startAfter));
     }
 
-    private function storeUsers(DocumentStoreInterface $store, int $count): void
+    private function storeUsers(DocumentStoreInterface $store, int $count, bool $withIds = false): void
     {
         $session = $store->openSession();
         try {
@@ -95,7 +206,7 @@ class IAsyncDocumentSessionExtensionsTest extends RemoteTestBase
                 $user = new User();
                 $user->setName('Geralt of Rivia ' . $i);
                 $user->setDescription("If I'm to choose between one evil and another, I'd rather not choose at all.");
-                $session->store($user);
+                $session->store($user, $withIds ? 'users/' . $i : null);
             }
             $session->saveChanges();
         } finally {

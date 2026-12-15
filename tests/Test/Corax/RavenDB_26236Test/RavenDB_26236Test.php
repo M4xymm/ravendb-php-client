@@ -171,6 +171,42 @@ class RavenDB_26236Test extends RemoteTestBase
         }
     }
 
+    public function testCanUsePerQueryNullsClauseWhenMultiFieldSortingStringViaDocumentQuery(): void
+    {
+        $this->assertMultiFieldNullsOrdering(
+            "t17a_26236_multi_string",
+            fn(DocumentQueryInterface $query, bool $isAutoIndex, bool $isAscending, NullsOrdering $nulls) => $isAscending
+                ? $query->orderBy("name", OrderingType::string(), $nulls)
+                : $query->orderByDescending("name", OrderingType::string(), $nulls),
+            fn(Document $d) => $d->getName()
+        );
+    }
+
+    public function testCanUsePerQueryNullsClauseWhenMultiFieldSortingIntViaDocumentQuery(): void
+    {
+        $this->assertMultiFieldNullsOrdering(
+            "t17a_26236_multi_int",
+            fn(DocumentQueryInterface $query, bool $isAutoIndex, bool $isAscending, NullsOrdering $nulls) => $isAscending
+                ? $query->orderBy("intValue", OrderingType::long(), $nulls)
+                : $query->orderByDescending("intValue", OrderingType::long(), $nulls),
+            fn(Document $d) => $d->getIntValue()
+        );
+    }
+
+    public function testCanUsePerQueryNullsClauseWhenMultiFieldSortingSpatialViaDocumentQuery(): void
+    {
+        $this->assertMultiFieldNullsOrdering(
+            "t17a_26236_multi_spatial",
+            function (DocumentQueryInterface $query, bool $isAutoIndex, bool $isAscending, NullsOrdering $nulls) {
+                $field = $isAutoIndex ? new PointField("location.latitude", "location.longitude") : "location";
+                return $isAscending
+                    ? $query->orderByDistance($field, 0, 0, 0, $nulls)
+                    : $query->orderByDistanceDescending($field, 0, 0, 0, $nulls);
+            },
+            fn(Document $d) => $d->getLocation()?->getLatitude()
+        );
+    }
+
     public function testQueryClauseOverridesIndexConfig(): void
     {
         foreach (["NullsSmallest" => true, "NullsLargest" => false] as $mode => $configNullIsSmallest) {
@@ -275,6 +311,31 @@ class RavenDB_26236Test extends RemoteTestBase
                     $this->assertNotEquals("SortingMatch", $timings->getQueryPlan()->getOperation());
                 } finally {
                     $session->close();
+                }
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    private function assertMultiFieldNullsOrdering(string $database, callable $orderByField, callable $value): void
+    {
+        $store = $this->createStoreWithFixture($database);
+        try {
+            foreach (self::combinations() as [$isAutoIndex, $isAscending, $nullsFirst]) {
+                foreach ([true, false] as $fieldFirst) {
+                    $session = $store->openSession();
+                    try {
+                        $query = self::documentQuery($session, $isAutoIndex);
+                        $nulls = self::nullsOrdering($nullsFirst);
+                        $query = $fieldFirst
+                            ? $orderByField($query, $isAutoIndex, $isAscending, $nulls)->orderBy("toIgnore")
+                            : $orderByField($query->orderBy("toIgnore"), $isAutoIndex, $isAscending, $nulls);
+
+                        $this->assertNullsOrdering($query->toList(), $value, $isAscending, $nullsFirst);
+                    } finally {
+                        $session->close();
+                    }
                 }
             }
         } finally {
