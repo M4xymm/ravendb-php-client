@@ -1010,7 +1010,7 @@ class DocumentConventions
      *
      * @throws IllegalStateException|ReflectionException
      */
-    public static function defaultGetCollectionName(string $className): string
+    public static function defaultGetCollectionName(string $className): ?string
     {
         $result = null;
         if (array_key_exists($className, self::$cachedDefaultTypeCollectionNames)) {
@@ -1022,6 +1022,10 @@ class DocumentConventions
         }
 
         $reflectionClass = new ReflectionClass($className);
+
+        if ($reflectionClass->isAnonymous()) {
+            return null;
+        }
 
         // we want to reject queries and other operations on abstract types, because you usually
         // want to use them for polymorphic queries, and that require the conventions to be
@@ -1082,7 +1086,7 @@ class DocumentConventions
      * @throws ReflectionException
      * @throws IllegalStateException
      */
-    public function getCollectionNameForClass(string $className): string
+    public function getCollectionNameForClass(string $className): ?string
     {
         $collectionName = null;
         if (!empty($this->findCollectionName)) {
@@ -1105,7 +1109,7 @@ class DocumentConventions
      *
      * @return string document id
      */
-    public function generateDocumentId(string $databaseName, ?object $entity): string
+    public function generateDocumentId(string $databaseName, ?object $entity): ?string
     {
         $className = get_class($entity);
         foreach ($this->listOfRegisteredIdConventions as $keyClassName => $listOfRegisteredIdConvention) {

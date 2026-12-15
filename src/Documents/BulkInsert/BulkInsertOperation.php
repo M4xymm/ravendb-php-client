@@ -370,7 +370,7 @@ class BulkInsertOperation
         return new BulkInsertAbortedException($state->getRawResult()['Error'] ?? 'Bulk insert operation faulted');
     }
 
-    private function getId(object $entity): string
+    private function getId(object $entity): ?string
     {
         return $this->generateEntityIdOnTheClient->tryGetIdFromInstance($entity)
             ?? $this->generateEntityIdOnTheClient->generateDocumentKeyForStorage($entity);

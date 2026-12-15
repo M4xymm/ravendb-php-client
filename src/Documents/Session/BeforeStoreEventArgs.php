@@ -8,10 +8,10 @@ class BeforeStoreEventArgs extends EventArgs
 {
     private ?MetadataDictionaryInterface $documentMetadata = null;
     private InMemoryDocumentSessionOperations $session;
-    private string $documentId;
+    private ?string $documentId;
     private object $entity;
 
-    public function __construct(InMemoryDocumentSessionOperations $session, string $documentId, object $entity) {
+    public function __construct(InMemoryDocumentSessionOperations $session, ?string $documentId, object $entity) {
         $this->session = $session;
         $this->documentId = $documentId;
         $this->entity = $entity;
@@ -22,7 +22,7 @@ class BeforeStoreEventArgs extends EventArgs
         return $this->session;
     }
 
-    public function getDocumentId(): string
+    public function getDocumentId(): ?string
     {
         return $this->documentId;
     }

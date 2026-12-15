@@ -10,7 +10,7 @@ class PutCommandDataWithJson extends PutCommandDataBase
      * @throws \RavenDB\Exceptions\IllegalArgumentException
      */
     public function __construct(
-        string $id,
+        ?string $id,
         ?string $changeVector,
         ?string $originalChangeVector,
         array $document,

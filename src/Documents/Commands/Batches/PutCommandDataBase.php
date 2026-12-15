@@ -9,7 +9,7 @@ use RavenDB\Exceptions\IllegalArgumentException;
 
 class PutCommandDataBase implements CommandDataInterface
 {
-    private string $id;
+    private ?string $id;
     private ?string $name = null;
     private ?string $changeVector = null;
     private ?string $originalChangeVector = null;
@@ -18,7 +18,7 @@ class PutCommandDataBase implements CommandDataInterface
     private ForceRevisionStrategy $forceRevisionCreationStrategy;
 
     protected function __construct(
-        string $id,
+        ?string $id,
         ?string $changeVector,
         ?string $originalChangeVector,
         ?array $document,
@@ -37,7 +37,7 @@ class PutCommandDataBase implements CommandDataInterface
         $this->type = CommandType::put();
     }
 
-    public function getId(): string
+    public function getId(): ?string
     {
         return $this->id;
     }

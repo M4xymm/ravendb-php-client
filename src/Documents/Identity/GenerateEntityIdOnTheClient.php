@@ -91,7 +91,7 @@ class GenerateEntityIdOnTheClient
      * @throws IllegalStateException
      * @throws InvalidArgumentException
      */
-    public function getOrGenerateDocumentId(object $entity): string
+    public function getOrGenerateDocumentId(object $entity): ?string
     {
         $id = $this->tryGetIdFromInstance($entity);
 
@@ -113,7 +113,7 @@ class GenerateEntityIdOnTheClient
      * @throws IllegalStateException
      * @throws InvalidArgumentException
      */
-    public function generateDocumentKeyForStorage(object $entity): string
+    public function generateDocumentKeyForStorage(object $entity): ?string
     {
         if ($this->conventions->isAddIdFieldToDynamicObjects() && $entity instanceof stdClass) {
             if (isset($entity->Id) && is_string($entity->Id)) {
@@ -128,7 +128,9 @@ class GenerateEntityIdOnTheClient
         }
 
         $id = $this->getOrGenerateDocumentId($entity);
-        $this->trySetIdentity($entity, $id);
+        if ($id !== null) {
+            $this->trySetIdentity($entity, $id);
+        }
         return $id;
     }
 
