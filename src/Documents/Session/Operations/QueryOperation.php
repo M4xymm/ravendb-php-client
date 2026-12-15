@@ -145,6 +145,14 @@ class QueryOperation
         return $this->completeInternal($className, $queryResult);
     }
 
+    private const FACET_RESULT_FIELDS = ['Name', 'Values', 'RemainingTerms', 'RemainingTermsCount', 'RemainingHits'];
+
+    private static function isFacetResult(array $document): bool
+    {
+        return count($document) === count(self::FACET_RESULT_FIELDS)
+            && count(array_intersect_key($document, array_flip(self::FACET_RESULT_FIELDS))) === count(self::FACET_RESULT_FIELDS);
+    }
+
     private function completeInternal(?string $className, QueryResult $queryResult): array
     {
         if (!$this->noTracking) {
@@ -167,18 +175,11 @@ class QueryOperation
 
                     $resultItems[] = self::deserialize($className, $id, $document, $metadata, $this->fieldsToFetch, $this->noTracking, $this->session, $this->isProjectInto);
                 } catch (Throwable $e) {
-//                } catch (NullPointerException $e) {
-//                    if (document.size() != _facetResultFields.length) {
-//                        throw e;
-//                    }
-//
-//                    for (PropertyDescriptor prop : _facetResultFields) {
-//                        if (document.get(StringUtils.capitalize(prop.getName())) == null) {
-//                            throw e;
-//                        }
-//                    }
-//
-                    throw new IllegalArgumentException("Raw query with aggregation by facet should be called by executeAggregation method." . $e->getMessage());
+                    if (!self::isFacetResult($document)) {
+                        throw $e;
+                    }
+
+                    throw new IllegalArgumentException("Raw query with aggregation by facet should be called by executeAggregation method. " . $e->getMessage(), $e);
                 }
             }
 //        } catch (Throwable $e) { // we don't need this because in PHP implementation json is already deserialized when arrives to this method

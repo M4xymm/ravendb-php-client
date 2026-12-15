@@ -270,4 +270,38 @@ class RavenDB_12816Test extends RemoteTestBase
             $store->close();
         }
     }
+
+    public function testNonFacetDeserializationErrorHasNoFacetHint(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $session = $store->openSession();
+            try {
+                $camera = new Camera();
+                $camera->setId("cameras/1");
+                $camera->setManufacturer("Manufacturer1");
+                $session->store($camera);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                try {
+                    $session->advanced()
+                        ->rawQuery(Camera::class, "from Cameras select manufacturer as cost")
+                        ->toList();
+
+                    throw new Exception('It should throw exception before reaching this code');
+                } catch (Throwable $exception) {
+                    $this->assertStringNotContainsString("aggregation by facet", $exception->getMessage());
+                }
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
 }
