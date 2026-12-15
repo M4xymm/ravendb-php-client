@@ -88,4 +88,39 @@ class RavenDB_13488Test extends RemoteTestBase
             $store->close();
         }
     }
+
+    public function testClearShouldClearLazyRequestsAsWell(): void
+    {
+        $store = $this->getDocumentStore("t17b_13488");
+        try {
+            $session = $store->openSession();
+            try {
+                $firstUser = new User();
+                $firstUser->setName("UserWithoutAttachment");
+                $session->store($firstUser, "users/1");
+                $session->saveChanges();
+                $firstUser->setLastName("Changed");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $sessionRequests = $session->advanced()->getNumberOfRequests();
+                $session->query(User::class)->lazily();
+                $this->assertEquals($sessionRequests, $session->advanced()->getNumberOfRequests());
+
+                $session->query(User::class)->toList();
+
+                $session->advanced()->clear();
+
+                $this->assertEquals($sessionRequests + 1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
 }

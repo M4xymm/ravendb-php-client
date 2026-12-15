@@ -190,4 +190,42 @@ class CustomEntityNameTest extends RemoteTestBase
             }
         }
     }
+
+    public function testFindCollectionNameWhenQuery(): void
+    {
+        foreach (self::getChars() as $c) {
+            $this->c = $c;
+            $store = $this->getDocumentStore("t17b_custom_entity_name");
+            try {
+                $session = $store->openSession();
+                try {
+                    $car = new Car();
+                    $car->setManufacturer("BMW");
+                    $session->store($car);
+                    $user = new User();
+                    $user->setCarId($car->getId());
+                    $session->store($user);
+                    $session->saveChanges();
+                } finally {
+                    $session->close();
+                }
+
+                $session = $store->openSession();
+                try {
+                    $this->assertCount(1, $session->query(User::class)->toList());
+                } finally {
+                    $session->close();
+                }
+
+                $session = $store->openSession();
+                try {
+                    $this->assertCount(1, $session->advanced()->documentQuery(User::class)->toList());
+                } finally {
+                    $session->close();
+                }
+            } finally {
+                $store->close();
+            }
+        }
+    }
 }

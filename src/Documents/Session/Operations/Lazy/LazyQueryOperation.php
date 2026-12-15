@@ -2,6 +2,7 @@
 
 namespace RavenDB\Documents\Session\Operations\Lazy;
 
+use RavenDB\Constants\HttpStatusCode;
 use RavenDB\Documents\Commands\MultiGet\GetRequest;
 use RavenDB\Documents\Commands\MultiGet\GetResponse;
 use RavenDB\Documents\Queries\QueryResult;
@@ -95,6 +96,10 @@ class LazyQueryOperation implements LazyOperationInterface
                 $queryResult = JsonExtensions::getDefaultMapper()->denormalize($response->getResult(), QueryResult::class);
             } catch (Throwable $e) {
                 throw new RuntimeException($e->getMessage(), $e->getCode(), $e);
+            }
+
+            if ($response->getStatusCode() == HttpStatusCode::NOT_MODIFIED) {
+                $queryResult->setDurationInMs(-1);
             }
         }
 

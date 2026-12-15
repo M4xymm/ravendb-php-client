@@ -2,12 +2,14 @@
 
 namespace tests\RavenDB\Test\Bugs\_DistinctTest;
 
+use RavenDB\Constants\DocumentsIndexingFields;
 use RavenDB\Documents\DocumentStoreInterface;
 use RavenDB\Documents\Indexes\FieldStorage;
 use RavenDB\Documents\Indexes\IndexDefinition;
 use RavenDB\Documents\Indexes\IndexFieldOptions;
 use RavenDB\Documents\Operations\Indexes\PutIndexesOperation;
 use RavenDB\Documents\Queries\Query;
+use RavenDB\Documents\Session\QueryStatistics;
 use tests\RavenDB\RemoteTestBase;
 
 class DistinctTest extends RemoteTestBase
@@ -117,5 +119,48 @@ class DistinctTest extends RemoteTestBase
         $index->setFields(["name" => $nameOptions]);
 
         $store->maintenance()->send(new PutIndexesOperation($index));
+    }
+
+    public function testIncludeWithDistinct(): void
+    {
+        $store = $this->getDocumentStore("t17b_distinct");
+        try {
+            (new CustomersIndex())->execute($store);
+
+            $session = $store->openSession();
+            try {
+                $customer = new Customer();
+                $customer->location = "PT CT";
+                $customer->occupation = "Marketing";
+                $customer->customerId = "1";
+                $customer->headingId = "2";
+                $session->store($customer, "Customers/2");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $this->waitForIndexing($store);
+
+            $session = $store->openSession();
+            try {
+                $stats = new QueryStatistics();
+                $session->advanced()->documentQuery(Customer::class, CustomersIndex::class)
+                    ->statistics($stats)
+                    ->whereLucene("occupation", "Marketing")
+                    ->distinct()
+                    ->selectFields(Customer::class, "customerId")
+                    ->take(20)
+                    ->include(DocumentsIndexingFields::DOCUMENT_ID_FIELD_NAME)
+                    ->toList();
+
+                $this->assertNotNull($session->load(Customer::class, "Customers/2"));
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
     }
 }

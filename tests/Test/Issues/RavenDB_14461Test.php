@@ -48,4 +48,45 @@ class RavenDB_14461Test extends RemoteTestBase
             $session->close();
         }
     }
+
+    public function testLoadWithNoTrackingShouldWork(): void
+    {
+        $store = $this->getDocumentStore("t17b_14461");
+        try {
+            foreach ([false, true] as $noTracking) {
+                $options = new SessionOptions();
+                $options->setNoTracking($noTracking);
+
+                $session = $store->openSession($options);
+                try {
+                    $this->assertNull($session->load(Company::class, "orders/1"));
+                } finally {
+                    $session->close();
+                }
+
+                $session = $store->openSession($options);
+                try {
+                    $this->assertNull($session->advanced()->lazily()->load(Company::class, "orders/1")->getValue());
+                } finally {
+                    $session->close();
+                }
+
+                $session = $store->openSession($options);
+                try {
+                    $this->assertEmpty($session->advanced()->loadStartingWith(Company::class, "orders/"));
+                } finally {
+                    $session->close();
+                }
+
+                $session = $store->openSession($options);
+                try {
+                    $this->assertEmpty($session->advanced()->lazily()->loadStartingWith(Company::class, "orders/")->getValue());
+                } finally {
+                    $session->close();
+                }
+            }
+        } finally {
+            $store->close();
+        }
+    }
 }
