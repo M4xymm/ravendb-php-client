@@ -1191,6 +1191,10 @@ class DocumentConventions
      */
     public function getPhpClassName(object $entity): ?string
     {
+        if ((new ReflectionClass($entity))->isAnonymous()) {
+            return null;
+        }
+
         if ($entity instanceof stdClass && $this->findPhpClassNameForDynamic !== null) {
             $className = ($this->findPhpClassNameForDynamic)($entity);
             if ($className !== null) {

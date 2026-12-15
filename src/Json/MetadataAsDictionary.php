@@ -203,7 +203,7 @@ class MetadataAsDictionary implements MetadataDictionaryInterface
             return array_key_exists($key, $this->metadata);
         }
 
-        return array_key_exists($key, $this->source);
+        return array_key_exists($key, $this->source ?? []);
     }
 
     public function count(): int

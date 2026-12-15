@@ -56,4 +56,30 @@ class AnonymousClassesTest extends RemoteTestBase
             $store->close();
         }
     }
+
+    public function testWillNotSetPhpType(): void
+    {
+        $store = $this->getDocumentStore('anon2_php_type');
+        try {
+            $session = $store->openSession();
+            try {
+                $entity = new class {
+                    public int $a = 1;
+                };
+                $session->store($entity);
+                $session->saveChanges();
+
+                $id = $session->advanced()->getDocumentId($entity);
+                $session->advanced()->clear();
+
+                $loaded = $session->load(\stdClass::class, $id);
+                $metadata = $session->advanced()->getMetadataFor($loaded);
+                $this->assertFalse($metadata->containsKey(DocumentsMetadata::RAVEN_PHP_TYPE));
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
 }

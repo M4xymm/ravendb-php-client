@@ -141,7 +141,7 @@ class EntityToJson
         }
 
         if ($setMetadata) {
-            $jsonNode[DocumentsMetadata::KEY] = $metadataNode;
+            $jsonNode[DocumentsMetadata::KEY] = $metadataNode === [] ? new \stdClass() : $metadataNode;
         }
     }
 
