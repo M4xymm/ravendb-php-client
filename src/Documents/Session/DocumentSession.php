@@ -166,7 +166,7 @@ class DocumentSession extends InMemoryDocumentSessionOperations implements
      */
     public function saveChanges(): void
     {
-        $this->documentStore->ensureNotClosed();
+        $this->assertNotDisposed();
 
         $saveChangeOperation = new BatchOperation($this);
 

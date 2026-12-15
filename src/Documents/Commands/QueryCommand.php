@@ -71,6 +71,8 @@ class QueryCommand extends RavenCommand
 
     public function createRequest(ServerNode $serverNode): HttpRequestInterface
     {
+        $this->session->assertNotDisposed();
+
         $this->canCache = !$this->indexQuery->isDisableCaching();
 
         // we won't allow aggressive caching of queries with WaitForNonStaleResults
@@ -92,6 +94,8 @@ class QueryCommand extends RavenCommand
             $this->result = null;
             return;
         }
+
+        $this->session->assertNotDisposed();
 
         $this->result = $this->getMapper()->deserialize($response, QueryResult::class, 'json');
 
