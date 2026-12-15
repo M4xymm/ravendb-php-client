@@ -180,7 +180,7 @@ class DocumentQuery extends AbstractDocumentQuery
         }
 
         $queryData->setFields(StringArray::fromArray(array_map(
-            fn(string $field) => $findProjectedName($this->className, $this->getIndexName(), '', $field),
+            fn(string $field) => $findProjectedName($this->className, $this->getIndexName(), '', $field) ?? $field,
             $queryData->getFields()->getArrayCopy()
         )));
     }

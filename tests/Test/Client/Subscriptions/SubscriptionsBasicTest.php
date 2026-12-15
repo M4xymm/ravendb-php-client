@@ -17,6 +17,7 @@ use RavenDB\Documents\Subscriptions\SubscriptionUpdateOptions;
 use RavenDB\Exceptions\Documents\Subscriptions\SubscriptionDoesNotExistException;
 use RavenDB\Exceptions\Documents\Subscriptions\SubscriptionNameException;
 use RavenDB\Primitives\TimeValue;
+use tests\RavenDB\Infrastructure\Entity\Company;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
 use tests\RavenDB\Test\Client\Lazy\_LazyTest\ContactDto;
@@ -328,6 +329,7 @@ class SubscriptionsBasicTest extends RemoteTestBase
             $options->setIncludes(function (SubscriptionIncludeBuilderInterface $builder) {
                 $builder
                     ->includeDocuments("addressId")
+                    ->includeDocuments("companyId", Company::class)
                     ->includeCounter("likes")
                     ->includeTimeSeries("heartRate", TimeSeriesRangeType::last(), TimeValue::ofDays(1))
                     ->includeTimeSeries(["steps", "pulse"], TimeSeriesRangeType::last(), 11);
@@ -338,7 +340,7 @@ class SubscriptionsBasicTest extends RemoteTestBase
             $state = $store->subscriptions()->getSubscriptionState($name);
             $this->assertEquals(
                 "from 'Users' as doc" . PHP_EOL
-                . "include doc.addressId,counters('likes'),timeseries('heartRate', last(86400, 'Second')),timeseries('steps', last(11)),timeseries('pulse', last(11))",
+                . "include doc.addressId,'doc.companyId(companies/)',counters('likes'),timeseries('heartRate', last(86400, 'Second')),timeseries('steps', last(11)),timeseries('pulse', last(11))",
                 $state->getQuery()
             );
         } finally {
