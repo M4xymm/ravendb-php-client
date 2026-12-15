@@ -140,14 +140,10 @@ class DocumentStore extends DocumentStoreBase
 
         EventHelper::invoke($this->afterClose, $this, EventArgs::$EMPTY);
 
-//        for (Map.Entry<String, Lazy<RequestExecutor>> kvp : requestExecutors.entrySet()) {
-//            if (!kvp.getValue().isValueCreated()) {
-//                continue;
-//            }
-//
-//            kvp.getValue().getValue().close();
-//        }
-//
+        foreach ($this->requestExecutors as $requestExecutor) {
+            $requestExecutor->close();
+        }
+
 //        executorService.shutdown();
 
         JsonExtensions::reset();

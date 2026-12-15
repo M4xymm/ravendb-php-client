@@ -1388,7 +1388,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
                     ->append($escapedIncludeRef)
                     ->append("'");
             } else {
-                $queryText->append($include);
+                QueryToken::writeField($queryText, $include);
             }
         }
 

@@ -48,7 +48,7 @@ class FacetBuilder implements FacetBuilderInterface, FacetOperationsInterface
             $this->default = new Facet();
         }
 
-        if (in_array($fieldName, self::$rqlKeywords)) {
+        if (in_array(strtolower($fieldName), self::$rqlKeywords)) {
             $fieldName = "'" . $fieldName . "'";
         }
 

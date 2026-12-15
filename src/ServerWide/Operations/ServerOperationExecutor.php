@@ -48,10 +48,8 @@ class ServerOperationExecutor implements CleanCloseable
 //        $this->store->registerEvents($this->requestExecutor);
 
         if ($this->nodeTag == null) {
-            $this->store->addAfterCloseListener(function($sender, $event) {
-                /** @var DocumentStore $store */
-                $store = $sender;
-                $store->getRequestExecutor()->close();
+            $this->store->addAfterCloseListener(function() {
+                $this->requestExecutor->close();
             });
         }
     }
