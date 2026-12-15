@@ -433,7 +433,7 @@ class DocumentSession extends InMemoryDocumentSessionOperations implements
 
         // called: load(string $className, string $id): object
         if (count($params) == 1) {
-            if ($params[0] == null) {
+            if ($params[0] === null) {
                 return null;
             }
 

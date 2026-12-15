@@ -193,8 +193,6 @@ class EntityToJson
                 $this->session->getGenerateEntityIdOnTheClient()->trySetIdentity($entity, $id, $isProjection);
             }
 
-            $this->session->onAfterConversionToEntityInvoke($id, $document, $entity);
-
             return $entity;
         } catch (Throwable $e) {
             throw new IllegalStateException("Could not convert document " . $id . " to entity of type " . $entityType, $e);

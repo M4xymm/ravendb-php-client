@@ -35,7 +35,7 @@ class LoadOperation
     private AbstractTimeSeriesRangeSet $timeSeriesToInclude;
 
     private bool $resultsSet = false;
-    private GetDocumentsResult $results;
+    private ?GetDocumentsResult $results = null;
 
     public function __construct(InMemoryDocumentSessionOperations $session)
     {
@@ -112,6 +112,9 @@ class LoadOperation
 
     public function withIncludes(?StringArray $includes): LoadOperation
     {
+        if ($includes != null && !$includes->isEmpty()) {
+            $this->session->assertNoIncludesInNonTrackingSession();
+        }
         $this->includes = $includes;
         return $this;
     }
@@ -119,6 +122,7 @@ class LoadOperation
     public function withCompareExchange(?StringArray $compareExchangeValues): LoadOperation
     {
         if ($compareExchangeValues != null) {
+            $this->session->assertNoIncludesInNonTrackingSession();
             $this->compareExchangeValuesToInclude = $compareExchangeValues;
         }
         return $this;
@@ -127,6 +131,7 @@ class LoadOperation
     public function withCounters(?StringArray $counters): LoadOperation
     {
         if ($counters != null) {
+            $this->session->assertNoIncludesInNonTrackingSession();
             $this->countersToInclude = $counters;
         }
         return $this;
@@ -134,6 +139,7 @@ class LoadOperation
 
     public function withAllCounters(): LoadOperation
     {
+        $this->session->assertNoIncludesInNonTrackingSession();
         $this->includeAllCounters = true;
         return $this;
     }
@@ -141,6 +147,7 @@ class LoadOperation
     public function withRevisionsByChangeVector(?StringArray $revisionsByChangeVector): LoadOperation
     {
         if ($revisionsByChangeVector != null && !$revisionsByChangeVector->isEmpty()) {
+            $this->session->assertNoIncludesInNonTrackingSession();
             $this->revisionsToIncludeByChangeVector = $revisionsByChangeVector;
         }
 
@@ -150,6 +157,7 @@ class LoadOperation
     public function withRevisionsByDateTimeBefore(?DateTime $revisionsByDateTimeBefore): LoadOperation
     {
         if ($revisionsByDateTimeBefore != null) {
+            $this->session->assertNoIncludesInNonTrackingSession();
             $this->revisionsToIncludeByDateTimeBefore = $revisionsByDateTimeBefore;
         }
 
@@ -159,6 +167,7 @@ class LoadOperation
     public function withTimeSeries(?AbstractTimeSeriesRangeSet $timeSeries): LoadOperation
     {
         if ($timeSeries != null) {
+            $this->session->assertNoIncludesInNonTrackingSession();
             $this->timeSeriesToInclude = $timeSeries;
         }
         return $this;

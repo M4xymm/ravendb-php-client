@@ -34,8 +34,12 @@ class LazySessionOperations implements LazySessionOperationsInterface
      * @param Closure|null $onEval Action to be executed on evaluation.
      * @return Lazy
      */
-    public function load(?string $className, string|array $ids, ?Closure $onEval = null): Lazy
+    public function load(?string $className, string|array|null $ids, ?Closure $onEval = null): Lazy
     {
+        if ($ids === null || (is_string($ids) && trim($ids) === '')) {
+            return new Lazy(fn() => null);
+        }
+
         if (is_string($ids)) {
             return $this->_loadId($className, $ids, $onEval);
         }

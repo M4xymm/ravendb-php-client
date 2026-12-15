@@ -221,4 +221,12 @@ class RavenDB_22076Test extends RemoteTestBase
             $this->assertStringContainsString($message, $exception->getMessage());
         }
     }
+
+    public function testDefaultVectorEmbeddingType(): void
+    {
+        $options = new VectorOptions();
+
+        $this->assertTrue($options->getSourceEmbeddingType()->isSingle());
+        $this->assertTrue($options->getDestinationEmbeddingType()->isSingle());
+    }
 }

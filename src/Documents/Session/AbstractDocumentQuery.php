@@ -577,6 +577,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
      */
     protected function _includeWithString(?string $path): void
     {
+        $this->theSession->assertNoIncludesInNonTrackingSession();
         $this->documentIncludes->append($path);
     }
 
@@ -588,7 +589,8 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             return;
         }
 
-        if ($includes->documentsToInclude != null) {
+        if ($includes->documentsToInclude != null && count($includes->documentsToInclude) > 0) {
+            $this->theSession->assertNoIncludesInNonTrackingSession();
             foreach ($includes->documentsToInclude as $document) {
                 $this->documentIncludes->append($document);
             }
@@ -608,7 +610,8 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             $this->_includeRevisionsByChangeVector($includes->revisionsToIncludeByChangeVector);
         }
 
-        if ($includes->compareExchangeValuesToInclude != null) {
+        if ($includes->compareExchangeValuesToInclude != null && count($includes->compareExchangeValuesToInclude) > 0) {
+            $this->theSession->assertNoIncludesInNonTrackingSession();
             $this->compareExchangeValueIncludesTokens = new CompareExchangeValueIncludesTokenArray();
 
             foreach ($includes->compareExchangeValuesToInclude as $compareExchangeValue) {
@@ -2565,6 +2568,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             return;
         }
 
+        $this->theSession->assertNoIncludesInNonTrackingSession();
         $this->counterIncludesTokens = new CounterIncludesTokenArray();
         $this->includesAlias = $alias;
 
@@ -2590,6 +2594,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
             return;
         }
 
+        $this->theSession->assertNoIncludesInNonTrackingSession();
         $this->timeSeriesIncludesTokens = new TimeSeriesIncludesTokenArray();
         if ($this->includesAlias == null) {
             $this->includesAlias = $alias;
@@ -2605,6 +2610,7 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
 
     public function _includeRevisionsByDateTime(DateTime $dateTime): void
     {
+        $this->theSession->assertNoIncludesInNonTrackingSession();
         if ($this->revisionsIncludesTokens == null) {
             $this->revisionsIncludesTokens = new RevisionIncludesTokenArray();
         }
@@ -2614,6 +2620,11 @@ abstract class AbstractDocumentQuery implements AbstractDocumentQueryInterface
 
     public function _includeRevisionsByChangeVector(StringArray $revisionsToIncludeByChangeVector): void
     {
+        if ($revisionsToIncludeByChangeVector->isEmpty()) {
+            return;
+        }
+
+        $this->theSession->assertNoIncludesInNonTrackingSession();
         if ($this->revisionsIncludesTokens == null) {
             $this->revisionsIncludesTokens = new RevisionIncludesTokenArray();
         }
