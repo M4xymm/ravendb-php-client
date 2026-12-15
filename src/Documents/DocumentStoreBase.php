@@ -139,6 +139,9 @@ abstract class DocumentStoreBase implements DocumentStoreInterface
         }
         $this->assertInitialized();
         $indexesToAdd = IndexCreation::createIndexesToAdd($tasks, $this->conventions);
+        if ($indexesToAdd->isEmpty()) {
+            return;
+        }
 
         $this->maintenance()
                 ->forDatabase($this->getEffectiveDatabase($database))

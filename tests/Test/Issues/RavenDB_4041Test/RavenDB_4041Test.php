@@ -41,6 +41,39 @@ class RavenDB_4041Test extends RemoteTestBase
         }
     }
 
+    public function testStreamingQueryReturnsMetadata(): void
+    {
+        $store = $this->createStoreWithCustomers("t18_4041_stream_query");
+        try {
+            $session = $store->openSession();
+            try {
+                $count = 0;
+                $query = $session->query(Customer::class, Customers_ByName::class);
+                foreach ($session->advanced()->stream($query) as $result) {
+                    $count++;
+                    /** @var Customer $customer */
+                    $customer = $result->getDocument();
+                    $this->assertNotNull($customer->id);
+                    $this->assertEquals("John", $customer->name);
+                    $this->assertEquals("Tel Aviv", $customer->address);
+
+                    $this->assertNotNull($result->getId());
+                    $this->assertNotNull($result->getChangeVector());
+                    $metadata = $result->getMetadata();
+                    $this->assertNotNull($metadata->get(DocumentsMetadata::RAVEN_PHP_TYPE));
+                    $this->assertNotNull($metadata->get(DocumentsMetadata::COLLECTION));
+                    $this->assertNotNull($metadata->get(DocumentsMetadata::INDEX_SCORE));
+                    $this->assertNotNull($metadata->get(DocumentsMetadata::LAST_MODIFIED));
+                }
+                $this->assertEquals(1, $count);
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
     public function testReturnsMetadata(): void
     {
         $store = $this->createStoreWithCustomers("t14_4041_query");
