@@ -62,7 +62,7 @@ class RavenDB_17708Test extends RemoteTestBase
 
                 $this->assertCount(1, $results);
                 $this->assertEquals("Testabc", $results[0]->details_description);
-                $this->assertEquals(2237, $results[0]->details_value);
+                $this->assertSame(2237, $results[0]->details_value);
             } finally {
                 $session->close();
             }

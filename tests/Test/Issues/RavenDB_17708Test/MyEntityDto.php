@@ -7,5 +7,5 @@ class MyEntityDto
     public ?string $id = null;
     public ?string $name = null;
     public ?string $details_description = null;
-    public mixed $details_value = 0;
+    public int $details_value = 0;
 }

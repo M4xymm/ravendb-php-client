@@ -282,7 +282,11 @@ class QueryOperation
             $document,
             $className,
             null,
-            EntityIdentityDenormalizer::context($identitySetter)
+            [
+                ...EntityIdentityDenormalizer::context($identitySetter),
+                // stored index fields come back as strings; key is AbstractObjectNormalizer::ENABLE_TYPE_CONVERSION, absent before symfony/serializer 8.1
+                'enable_type_conversion' => true,
+            ]
         );
 
         if ($id !== null && is_object($result) && $identitySetter->hasStringIdentityProperty($result)) {
