@@ -46,7 +46,7 @@ class RavenDB_10737Test extends RemoteTestBase
     public function testInsertThenLoadAndUpdateWithExpirationsWithOffset(): void
     {
         $expirationDate = new DateTimeImmutable("+2 days", new DateTimeZone("+02:00"));
-        $this->assertLoadAndUpdateWithExpiration("t14_10737_update_offset", $expirationDate, $expirationDate->format("Y-m-d\\TH:i:s.v0000P"));
+        $this->assertLoadAndUpdateWithExpiration("t14_10737_update_offset", $expirationDate, $expirationDate->format("Y-m-d\\TH:i:s.u0P"));
     }
 
     private function assertLoadAndUpdateWithExpiration(string $database, DateTimeInterface $expirationDate, string $expected): void

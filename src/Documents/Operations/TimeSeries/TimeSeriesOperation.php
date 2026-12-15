@@ -5,6 +5,7 @@ namespace RavenDB\Documents\Operations\TimeSeries;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Primitives\NetISO8601Utils;
+use RavenDB\Utils\DateUtils;
 
 class TimeSeriesOperation
 {
@@ -99,6 +100,7 @@ class TimeSeriesOperation
             $this->appends = []; //new TreeSet<>(Comparator.comparing(x -> x.getTimestamp().getTime()));
         }
 
+        $appendOperation->setTimestamp(DateUtils::ensureMilliseconds($appendOperation->getTimestamp()));
         $timestamp = NetISO8601Utils::format($appendOperation->getTimestamp());
         $this->appends[$timestamp] = $appendOperation;
     }
