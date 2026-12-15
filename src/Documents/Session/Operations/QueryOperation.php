@@ -139,6 +139,7 @@ class QueryOperation
 
     public function complete(?string $className): array
     {
+        $this->session->assertNotDisposed();
         $queryResult = $this->currentQueryResults->createSnapshot();
 
         return $this->completeInternal($className, $queryResult);

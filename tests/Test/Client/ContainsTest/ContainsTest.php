@@ -33,6 +33,7 @@ class ContainsTest extends RemoteTestBase
                 $session->close();
             }
 
+            $session = $store->openSession();
             try {
                 $pascalOrGoDeveloperNames = $session
                     ->query(UserWithFavs::class)
@@ -47,6 +48,7 @@ class ContainsTest extends RemoteTestBase
                 $session->close();
             }
 
+            $session = $store->openSession();
             try {
                 $javaDevelopers = $session
                         ->query(UserWithFavs::class)

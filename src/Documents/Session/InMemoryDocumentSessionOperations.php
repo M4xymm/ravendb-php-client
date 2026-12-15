@@ -1950,6 +1950,15 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
         }
     }
 
+    public function assertNotDisposed(): void
+    {
+        if ($this->isDisposed) {
+            throw new IllegalStateException("The session has already been disposed and cannot be used");
+        }
+
+        $this->documentStore->ensureNotClosed();
+    }
+
     public function close(bool $isDisposing = true): void
     {
         if ($this->isDisposed) {
