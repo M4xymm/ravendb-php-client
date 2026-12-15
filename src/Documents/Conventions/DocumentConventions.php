@@ -1136,15 +1136,20 @@ class DocumentConventions
             unset($this->listOfRegisteredIdConventions[$className]);
         }
 
-        // if some class can handle given class id convention, we should replace it in database
-        foreach ($this->listOfRegisteredIdConventions as $parentClass => $convention) {
-            if (is_a($className, $parentClass, true)) {
-                $className = $parentClass;
+        $conventions = $this->listOfRegisteredIdConventions->getArrayCopy();
+        $index = 0;
+        foreach (array_keys($conventions) as $registeredClass) {
+            if (is_a($className, $registeredClass, true)) {
                 break;
             }
+            $index++;
         }
 
-        $this->listOfRegisteredIdConventions->offsetSet($className, $function);
+        $this->listOfRegisteredIdConventions = new ClosureArray();
+        $ordered = array_slice($conventions, 0, $index, true) + [$className => $function] + array_slice($conventions, $index, null, true);
+        foreach ($ordered as $registeredClass => $convention) {
+            $this->listOfRegisteredIdConventions->offsetSet($registeredClass, $convention);
+        }
 
         return $this;
     }
