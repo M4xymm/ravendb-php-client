@@ -6,11 +6,16 @@ use RavenDB\Documents\Commands\Batches\DeleteCommandData;
 use RavenDB\Documents\Commands\Batches\PutCommandDataWithJson;
 use RavenDB\Documents\Commands\PutDocumentCommand;
 use RavenDB\Documents\DocumentStore;
+use RavenDB\Documents\Operations\PatchOperation;
+use RavenDB\Documents\Operations\PatchRequest;
 use RavenDB\Exceptions\ConcurrencyException;
 use RavenDB\Exceptions\IllegalStateException;
 use tests\RavenDB\Infrastructure\Entity\Company;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
+use tests\RavenDB\Test\Client\Lazy\_LazyTest\ContactDto;
+use tests\RavenDB\Test\Client\Lazy\_LazyTest\Detail;
+use tests\RavenDB\Test\Client\Lazy\_LazyTest\DetailArray;
 
 class AdvancedTest extends RemoteTestBase
 {
@@ -423,6 +428,41 @@ class AdvancedTest extends RemoteTestBase
 
                 $this->assertNull($session->load(Company::class, "company1"));
                 $this->assertNotNull($session->load(Company::class, "company2"));
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testRefreshFillsNestedIdsFromMetadata(): void
+    {
+        $store = $this->getDocumentStore("qgap_refresh_nested_ids");
+        try {
+            $session = $store->openSession();
+            try {
+                $detail = new Detail();
+                $detail->setName("Detail 1");
+                $details = new DetailArray();
+                $details->append($detail);
+
+                $contact = new ContactDto();
+                $contact->setContactDetails($details);
+                $session->store($contact, "contactDtos/1");
+                $session->saveChanges();
+
+                $store->operations()->send(new PatchOperation(
+                    "contactDtos/1",
+                    null,
+                    PatchRequest::forScript("this.contactDetails[0]['@metadata'] = { '@id': 'details/1' };")
+                ));
+
+                $loaded = $contact;
+                $session->advanced()->refresh($contact);
+
+                $this->assertSame($loaded, $contact);
+                $this->assertEquals("details/1", $contact->getContactDetails()[0]->getId());
             } finally {
                 $session->close();
             }

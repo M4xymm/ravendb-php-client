@@ -2,11 +2,23 @@
 
 namespace RavenDB\Documents\Session;
 
+use RavenDB\Documents\Conventions\DocumentConventions;
+
 class IncludesUtil
 {
     private const PREFIX_REGEX = '/(\([^()]+\))$/';
     private const SUFFIX_REGEX = '/(\[[{0}\/][^\[\]]+\])$/';
     private const COLLECTION_SEPARATOR = '[].';
+
+    public static function getPrefixedIncludePath(string $basePath, string $includeClass, DocumentConventions $conventions): string
+    {
+        $idPrefix = $conventions->getCollectionName($includeClass);
+        if ($idPrefix !== null) {
+            $idPrefix = ($conventions->getTransformClassCollectionNameToDocumentIdPrefix())($idPrefix) . $conventions->getIdentityPartsSeparator();
+        }
+
+        return $basePath . '(' . $idPrefix . ')';
+    }
 
     public static function include(?array $document, ?string $include, callable $loadId, string $identityPartsSeparator = '/'): void
     {

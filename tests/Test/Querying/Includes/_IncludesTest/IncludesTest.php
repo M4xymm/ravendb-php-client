@@ -263,15 +263,28 @@ class IncludesTest extends RemoteTestBase
 
     public function testCanIncludeByPrimaryValueTypeProperty(): void
     {
-        $store = $this->getDocumentStore("t17a_include_primary_value_type");
+        $store = $this->getDocumentStore("qgap_include_primary_value_type");
         try {
-            $this->storeCustomerAndOrder($store, self::order("customers/1"));
+            $this->storeCustomerAndOrder($store, self::order("1"));
 
             $session = $store->openSession();
             try {
-                $order = $session->include("customerId(customers/)")->load(Order::class, "orders/1234");
+                $order = $session->include("customerId", Customer::class)->load(Order::class, "orders/1234");
 
-                $this->assertNotNull($session->load(Customer::class, $order->getCustomerId()));
+                $this->assertNotNull($session->load(Customer::class, "customers/" . $order->getCustomerId()));
+                $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $orders = $session->query(Order::class)
+                    ->include(fn($builder) => $builder->includeDocuments("customerId", Customer::class))
+                    ->toList();
+
+                $this->assertCount(1, $orders);
+                $this->assertNotNull($session->load(Customer::class, "customers/" . $orders[0]->getCustomerId()));
                 $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
             } finally {
                 $session->close();
@@ -291,7 +304,7 @@ class IncludesTest extends RemoteTestBase
 
             $session = $store->openSession();
             try {
-                $order = $session->include("customerIdString(customers/)")->load(OrderWithCustomerIdString::class, "orders/1234");
+                $order = $session->include("customerIdString", Customer::class)->load(OrderWithCustomerIdString::class, "orders/1234");
 
                 $this->assertNotNull($session->load(Customer::class, $order->getCustomerId()));
                 $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
@@ -327,7 +340,7 @@ class IncludesTest extends RemoteTestBase
 
             $session = $store->openSession();
             try {
-                $order = $session->include("supplierIds(suppliers/)")->load(Order::class, "orders/1234");
+                $order = $session->include("supplierIds", Supplier::class)->load(Order::class, "orders/1234");
 
                 $this->assertCount(3, $order->getSupplierIds());
 
@@ -356,7 +369,7 @@ class IncludesTest extends RemoteTestBase
 
             $session = $store->openSession();
             try {
-                $order = $session->include("refferal.customerId(customers/)")->load(Order::class, "orders/1234");
+                $order = $session->include("refferal.customerId", Customer::class)->load(Order::class, "orders/1234");
 
                 $this->assertNotNull($session->load(Customer::class, $order->getRefferal()->getCustomerId()));
                 $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
@@ -396,7 +409,7 @@ class IncludesTest extends RemoteTestBase
 
             $session = $store->openSession();
             try {
-                $order = $session->include("lineItems[].productId(products/)")->load(Order::class, "orders/1234");
+                $order = $session->include("lineItems[].productId", Product::class)->load(Order::class, "orders/1234");
 
                 $this->assertCount(3, $order->getLineItems());
 

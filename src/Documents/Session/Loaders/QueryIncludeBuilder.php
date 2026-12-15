@@ -64,9 +64,9 @@ class QueryIncludeBuilder extends IncludeBuilderBase implements QueryIncludeBuil
     }
 
 
-    public function includeDocuments(?string $path): QueryIncludeBuilder
+    public function includeDocuments(?string $path, ?string $includeClass = null): QueryIncludeBuilder
     {
-        $this->_includeDocuments($path);
+        $this->_includeDocuments($path, $includeClass);
         return $this;
     }
 

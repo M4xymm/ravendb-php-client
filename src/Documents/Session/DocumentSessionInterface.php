@@ -61,9 +61,10 @@ interface DocumentSessionInterface
      * Path in documents in which server should look for a 'referenced' documents.
      *
      * @param ?string $path Path to include
+     * @param ?string $includeClass Class of the included documents, adds its id prefix to the path
      * @return LoaderWithIncludeInterface Loader with includes
      */
-    function include(?string $path): LoaderWithIncludeInterface;
+    function include(?string $path, ?string $includeClass = null): LoaderWithIncludeInterface;
 
     //TBD expr another includes here?
 

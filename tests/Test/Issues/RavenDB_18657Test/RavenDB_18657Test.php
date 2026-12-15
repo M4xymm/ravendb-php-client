@@ -8,7 +8,7 @@ class RavenDB_18657Test extends RemoteTestBase
 {
     public function testCanGetFieldsWithDifferentCasing(): void
     {
-        $store = $this->getDocumentStore("t17b_18657");
+        $store = $this->getDocumentStore("qgap_18657");
         try {
             $user = new User();
             $user->Name = "Grisha";
@@ -24,7 +24,7 @@ class RavenDB_18657Test extends RemoteTestBase
 
             $session = $store->openSession();
             try {
-                $documentQuery = $session->advanced()->documentQuery(User::class)->selectFields(User::class, "Name", "name");
+                $documentQuery = $session->advanced()->documentQuery(User::class)->selectFields(User::class);
 
                 $this->assertEquals("from 'Users' select Name, name", $documentQuery->toString());
 

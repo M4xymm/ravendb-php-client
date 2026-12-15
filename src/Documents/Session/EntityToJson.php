@@ -210,12 +210,17 @@ class EntityToJson
             throw new IllegalArgumentException("Id cannot be null");
         }
 
-        self::populateEntityStatic($entity, $document, $this->session->getConventions()->getEntityMapper());
+        self::populateEntityStatic(
+            $entity,
+            $document,
+            $this->session->getConventions()->getEntityMapper(),
+            EntityIdentityDenormalizer::context($this->session->getGenerateEntityIdOnTheClient())
+        );
 
         $this->session->getGenerateEntityIdOnTheClient()->trySetIdentity($entity, $id);
     }
 
-    public static function populateEntityStatic(?object &$entity, ?array $document, ?EntityMapper $objectMapper): void
+    public static function populateEntityStatic(?object &$entity, ?array $document, ?EntityMapper $objectMapper, array $context = []): void
     {
         if ($entity == null) {
             throw new IllegalArgumentException("Entity cannot be null");
@@ -228,7 +233,7 @@ class EntityToJson
         }
 
         try {
-            $objectMapper->updateValue($entity, $document);
+            $objectMapper->updateValue($entity, $document, $context);
         } catch (Throwable $e) {
             throw new IllegalStateException("Could not populate entity. " . $e->getMessage());
         }
@@ -256,10 +261,11 @@ class EntityToJson
      * @param string|null              $id
      * @param object|array             $document
      * @param DocumentConventions|null $conventions
+     * @param array                    $context
      *
      * @return object
      */
-    public static function convertToEntityStatic(string $entityClass, ?string $id, $document, ?DocumentConventions $conventions): object
+    public static function convertToEntityStatic(string $entityClass, ?string $id, $document, ?DocumentConventions $conventions, array $context = []): object
     {
         try {
 
@@ -278,7 +284,7 @@ class EntityToJson
 
             if ($entity == null) {
                 $arr = $conventions->getEntityMapper()->normalize($document);
-                $entity = $conventions->getEntityMapper()->denormalize($arr, $entityClass);
+                $entity = $conventions->getEntityMapper()->denormalize($arr, $entityClass, null, $context);
             }
 
             return $entity;

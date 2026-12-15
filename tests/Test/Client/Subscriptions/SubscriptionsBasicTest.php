@@ -5,6 +5,8 @@ namespace tests\RavenDB\Test\Client\Subscriptions;
 use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Documents\Operations\GetOngoingTaskInfoOperation;
 use RavenDB\Documents\Operations\OngoingTasks\OngoingTaskType;
+use RavenDB\Documents\Operations\PatchOperation;
+use RavenDB\Documents\Operations\PatchRequest;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesRangeType;
 use RavenDB\Documents\Session\Loaders\SubscriptionIncludeBuilderInterface;
 use RavenDB\Documents\Subscriptions\DocumentSubscriptions;
@@ -17,6 +19,9 @@ use RavenDB\Exceptions\Documents\Subscriptions\SubscriptionNameException;
 use RavenDB\Primitives\TimeValue;
 use tests\RavenDB\Infrastructure\Entity\User;
 use tests\RavenDB\RemoteTestBase;
+use tests\RavenDB\Test\Client\Lazy\_LazyTest\ContactDto;
+use tests\RavenDB\Test\Client\Lazy\_LazyTest\Detail;
+use tests\RavenDB\Test\Client\Lazy\_LazyTest\DetailArray;
 
 class SubscriptionsBasicTest extends RemoteTestBase
 {
@@ -385,6 +390,45 @@ class SubscriptionsBasicTest extends RemoteTestBase
             $this->assertEquals($taskInfoById->getTaskState(), $taskInfoByName->getTaskState());
             $this->assertEquals($taskInfoById->getTaskType(), $taskInfoByName->getTaskType());
             $this->assertEquals($taskInfoById->getTaskConnectionStatus(), $taskInfoByName->getTaskConnectionStatus());
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testSubscriptionFillsNestedIdsFromMetadata(): void
+    {
+        $store = $this->getDocumentStore("qgap_subscription_nested_ids");
+        try {
+            $session = $store->openSession();
+            try {
+                $detail = new Detail();
+                $detail->setName("Detail 1");
+                $details = new DetailArray();
+                $details->append($detail);
+
+                $contact = new ContactDto();
+                $contact->setContactDetails($details);
+                $session->store($contact, "contactDtos/1");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $store->operations()->send(new PatchOperation(
+                "contactDtos/1",
+                null,
+                PatchRequest::forScript("this.contactDetails[0]['@metadata'] = { '@id': 'details/1' };")
+            ));
+
+            $name = $store->subscriptions()->create(ContactDto::class);
+            $worker = $store->subscriptions()->getSubscriptionWorker($name, ContactDto::class);
+            $received = null;
+            $worker->run(function (SubscriptionBatch $batch) use ($worker, &$received) {
+                $received = $batch->getItems()[0]->getResult();
+                $worker->close();
+            });
+
+            $this->assertEquals("details/1", $received->getContactDetails()[0]->getId());
         } finally {
             $store->close();
         }
