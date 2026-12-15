@@ -4,6 +4,7 @@ namespace RavenDB\Extensions;
 
 use ArrayObject;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
+use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -17,6 +18,7 @@ class EntityMapper extends Serializer
 {
     private ?DotNetNamingConverter $dotNetNamingConvertor = null;
     private array $dynamicNormalizers = [];
+    private ?NameConverterInterface $nameConverter = null;
 
     public function __construct(array $normalizers = [], array $encoders = [])
     {
@@ -48,6 +50,11 @@ class EntityMapper extends Serializer
     public function setDotNetNamingConvertor(DotNetNamingConverter $dotNetNamingConvertor)
     {
         $this->dotNetNamingConvertor = $dotNetNamingConvertor;
+    }
+
+    public function setNameConverter(NameConverterInterface $nameConverter): void
+    {
+        $this->nameConverter = $nameConverter;
     }
 
     private const NON_FINITE_FLOATS_WRITTEN = 'raven_non_finite_floats_written';
@@ -87,7 +94,7 @@ class EntityMapper extends Serializer
         return $value;
     }
 
-    // shortcut: matches keys by naming convention only (no #[SerializedName]), and only float-typed properties, not float arrays
+    // shortcut: float-typed properties only, float arrays keep the strings (the extractor sees no element types), add a phpdoc extractor if needed
     private function readNonFiniteFloats(array $data, string $class): array
     {
         $nonFiniteKeys = array_keys(array_filter($data, fn($value) => is_string($value) && isset(self::NON_FINITE_FLOAT_STRINGS[$value])));
@@ -97,7 +104,7 @@ class EntityMapper extends Serializer
 
         $extractor = new ReflectionExtractor();
         foreach ($extractor->getProperties($class) ?? [] as $property) {
-            $key = $this->convertPropertyName($property, $class);
+            $key = $this->nameConverter?->normalize($property, $class) ?? $this->convertPropertyName($property, $class);
             if (!in_array($key, $nonFiniteKeys, true)) {
                 continue;
             }

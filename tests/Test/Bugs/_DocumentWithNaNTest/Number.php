@@ -2,6 +2,8 @@
 
 namespace tests\RavenDB\Test\Bugs\_DocumentWithNaNTest;
 
+use Symfony\Component\Serializer\Attribute\SerializedName;
+
 class Number
 {
     private ?string $id = null;
@@ -9,6 +11,8 @@ class Number
     private ?float $positive = null;
     private ?float $negative = null;
     private mixed $untyped = null;
+    #[SerializedName('Renamed')]
+    private ?float $renamed = null;
 
     public function getId(): ?string
     {
@@ -58,5 +62,15 @@ class Number
     public function setUntyped(mixed $untyped): void
     {
         $this->untyped = $untyped;
+    }
+
+    public function getRenamed(): ?float
+    {
+        return $this->renamed;
+    }
+
+    public function setRenamed(?float $renamed): void
+    {
+        $this->renamed = $renamed;
     }
 }

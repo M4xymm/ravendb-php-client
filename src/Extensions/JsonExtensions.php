@@ -45,21 +45,23 @@ class JsonExtensions
         $dotNetNamingConverter ??= new DotNetNamingConverter();
         $dotNetNamingConverter->setEnabled(false);
 
-        $allNormalizers = array_merge($normalizers, self::getDefaultNormalizers($dotNetNamingConverter));
+        $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
+        $nameConverter = new MetadataAwareNameConverter($classMetadataFactory, $dotNetNamingConverter);
+
+        $allNormalizers = array_merge($normalizers, self::getDefaultNormalizers($classMetadataFactory, $nameConverter));
         $allEncoders = array_merge($encoders, self::getDefaultEncoders());
 
         $entityMapper = new EntityMapper($allNormalizers, $allEncoders);
         $entityMapper->setDotNetNamingConvertor($dotNetNamingConverter);
+        $entityMapper->setNameConverter($nameConverter);
 
         return $entityMapper;
     }
 
-    private static function getDefaultNormalizers(DotNetNamingConverter $dotNetNamingConverter): array
-    {
-        $classMetadataFactory = new ClassMetadataFactory(new AttributeLoader());
-
-        $metadataAwareNameConverter = new MetadataAwareNameConverter($classMetadataFactory, $dotNetNamingConverter);
-
+    private static function getDefaultNormalizers(
+        ClassMetadataFactory $classMetadataFactory,
+        MetadataAwareNameConverter $metadataAwareNameConverter
+    ): array {
         return [
             new RavenArrayNormalizer(),
             new TypedArrayNormalizer(),

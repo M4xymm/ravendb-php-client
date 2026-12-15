@@ -3,6 +3,7 @@
 namespace RavenDB\Primitives;
 
 use DateTime;
+use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 
@@ -32,7 +33,7 @@ class NetISO8601Utils
      */
     public static function format(DateTimeInterface $date, bool $millis = false, ?DateTimeZone $tz = null): string
     {
-        return $date->format(self::ISO_FORMAT) ;
+        return DateTimeImmutable::createFromInterface($date)->setTimezone(new DateTimeZone('UTC'))->format(self::ISO_FORMAT);
     }
 
 //
