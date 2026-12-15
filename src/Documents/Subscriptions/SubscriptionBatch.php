@@ -12,6 +12,7 @@ use RavenDB\Documents\Session\InMemoryDocumentSessionOperations;
 use RavenDB\Documents\Session\SessionOptions;
 use RavenDB\Exceptions\Documents\Subscriptions\SubscriptionClosedException;
 use RavenDB\Exceptions\IllegalStateException;
+use RavenDB\Extensions\EntityIdentityDenormalizer;
 use RavenDB\Http\RequestExecutor;
 use RavenDB\Json\MetadataAsDictionary;
 use Throwable;
@@ -211,7 +212,13 @@ class SubscriptionBatch
             return null;
         }
 
-        $entity = EntityToJson::convertToEntityStatic($this->className, $id, $document, $this->requestExecutor->getConventions());
+        $entity = EntityToJson::convertToEntityStatic(
+            $this->className,
+            $id,
+            $document,
+            $this->requestExecutor->getConventions(),
+            EntityIdentityDenormalizer::context($this->generateEntityIdOnTheClient)
+        );
         $this->generateEntityIdOnTheClient->trySetIdentity($entity, $id);
         return $entity;
     }

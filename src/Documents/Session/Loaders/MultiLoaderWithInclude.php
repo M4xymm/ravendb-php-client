@@ -3,6 +3,7 @@
 namespace RavenDB\Documents\Session\Loaders;
 
 use RavenDB\Documents\Session\DocumentSessionImplementationInterface;
+use RavenDB\Documents\Session\IncludesUtil;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Type\ObjectArray;
 use RavenDB\Type\StringArray;
@@ -22,8 +23,12 @@ class MultiLoaderWithInclude implements LoaderWithIncludeInterface
      * @param ?string $path Path to include
      * @return LoaderWithIncludeInterface loader with includes
      */
-    public function include(?string $path): LoaderWithIncludeInterface
+    public function include(?string $path, ?string $includeClass = null): LoaderWithIncludeInterface
     {
+        if ($includeClass !== null) {
+            $path = IncludesUtil::getPrefixedIncludePath($path, $includeClass, $this->session->getConventions());
+        }
+
         $this->includes->append($path);
         return $this;
     }

@@ -4,7 +4,7 @@ namespace RavenDB\Documents\Session\Loaders;
 
 interface SubscriptionIncludeBuilderInterface extends SubscriptionTimeSeriesIncludeBuilderInterface
 {
-    public function includeDocuments(string $path): SubscriptionIncludeBuilderInterface;
+    public function includeDocuments(string $path, ?string $includeClass = null): SubscriptionIncludeBuilderInterface;
 
     public function includeCounter(string $name): SubscriptionIncludeBuilderInterface;
 

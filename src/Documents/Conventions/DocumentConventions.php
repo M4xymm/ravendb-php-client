@@ -106,6 +106,7 @@ class DocumentConventions
 
     private ?Closure $findPhpClassName = null;
     private ?Closure $findCollectionNameForDynamic = null;
+    private ?Closure $findProjectedPropertyNameForIndex = null;
     private ?Closure $findPhpClassNameForDynamic = null;
 
     private ?Closure $findPhpClass = null;
@@ -988,6 +989,26 @@ class DocumentConventions
     {
         $this->assertNotFrozen();
         $this->findCollectionNameForDynamic = $findCollectionNameForDynamic;
+    }
+
+    /**
+     * Maps a projected field path to the index field name when projecting from an index query.
+     * Signature: fn(?string $indexedClass, ?string $indexName, string $path, string $prop): string
+     */
+    public function getFindProjectedPropertyNameForIndex(): ?Closure
+    {
+        return $this->findProjectedPropertyNameForIndex;
+    }
+
+    public function setFindProjectedPropertyNameForIndex(?Closure $findProjectedPropertyNameForIndex): void
+    {
+        $this->assertNotFrozen();
+        $this->findProjectedPropertyNameForIndex = $findProjectedPropertyNameForIndex;
+    }
+
+    public static function defaultFindPropertyNameForIndex(?string $indexedClass, ?string $indexName, string $path, string $prop): string
+    {
+        return str_replace(['[].', '.'], '_', $path . $prop);
     }
 
     public function getFindPhpClassNameForDynamic(): ?Closure

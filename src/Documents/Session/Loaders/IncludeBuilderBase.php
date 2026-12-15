@@ -12,6 +12,7 @@ use RavenDB\Documents\Operations\TimeSeries\TimeSeriesCountRange;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesRange;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesRangeType;
 use RavenDB\Documents\Operations\TimeSeries\TimeSeriesTimeRange;
+use RavenDB\Documents\Session\IncludesUtil;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Exceptions\UnsupportedOperationException;
@@ -123,8 +124,12 @@ class IncludeBuilderBase
         }
     }
 
-    protected function _includeDocuments(?string $path): void
+    protected function _includeDocuments(?string $path, ?string $includeClass = null): void
     {
+        if ($includeClass !== null) {
+            $path = IncludesUtil::getPrefixedIncludePath($path, $includeClass, $this->conventions);
+        }
+
         if ($this->documentsToInclude == null) {
             $this->documentsToInclude = new StringSet();
         }

@@ -352,9 +352,9 @@ class DocumentSession extends InMemoryDocumentSessionOperations implements
     /**
      * Begin a load while including the specified path
      */
-    public function include(?string $path): LoaderWithIncludeInterface
+    public function include(?string $path, ?string $includeClass = null): LoaderWithIncludeInterface
     {
-        return (new MultiLoaderWithInclude($this))->include($path);
+        return (new MultiLoaderWithInclude($this))->include($path, $includeClass);
     }
 
     public function addLazyOperation(?string $className, LazyOperationInterface $operation, ?Closure $onEval = null): Lazy

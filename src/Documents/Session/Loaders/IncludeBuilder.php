@@ -15,9 +15,9 @@ class IncludeBuilder extends IncludeBuilderBase implements IncludeBuilderInterfa
         parent::__construct($conventions);
     }
 
-    public function includeDocuments(?string $path): IncludeBuilder
+    public function includeDocuments(?string $path, ?string $includeClass = null): IncludeBuilder
     {
-        $this->_includeDocuments($path);
+        $this->_includeDocuments($path, $includeClass);
         return $this;
     }
 

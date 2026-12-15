@@ -123,14 +123,14 @@ class DocumentQuery extends AbstractDocumentQuery
             $allProperties = array_merge($ref->getProperties(ReflectionProperty::IS_PUBLIC | ReflectionProperty::IS_PRIVATE | ReflectionProperty::IS_PROTECTED), $allProperties);
         }
 
-        // !!! extract only getter and setter properties that use default conventions getProperty - setProperty
-        $projections = array_filter(
-            array_unique(array_map(function ($item) {
-                return $item->name;
-            }, $allProperties)),
-            function ($item) use ($projectionClass) {
-                return method_exists($projectionClass, 'set' . ucfirst($item));
-            });
+        $projections = array_unique(array_map(
+            fn(ReflectionProperty $property) => $property->name,
+            array_filter(
+                $allProperties,
+                fn(ReflectionProperty $property) => !$property->isStatic()
+                    && ($property->isPublic() || method_exists($projectionClass, 'set' . ucfirst($property->name)))
+            )
+        ));
 
         $mapper = $this->getConventions()->getEntityMapper();
         $projections = array_map(
@@ -166,8 +166,23 @@ class DocumentQuery extends AbstractDocumentQuery
             }
         }
 
+        $this->applyProjectedPropertyNameForIndex($queryData);
+
         $queryData->setProjectInto(true);
         return $this->createDocumentQueryInternal($queryData, $projectionClass);
+    }
+
+    private function applyProjectedPropertyNameForIndex(QueryData $queryData): void
+    {
+        $findProjectedName = $this->getConventions()->getFindProjectedPropertyNameForIndex();
+        if ($findProjectedName === null || $this->getIndexName() === null || $queryData->isCustomFunction() || $queryData->getFromAlias() !== null) {
+            return;
+        }
+
+        $queryData->setFields(StringArray::fromArray(array_map(
+            fn(string $field) => $findProjectedName($this->className, $this->getIndexName(), '', $field) ?? $field,
+            $queryData->getFields()->getArrayCopy()
+        )));
     }
 
     public function selectTimeSeries(?string $className, Closure $timeSeriesQuery): DocumentQueryInterface

@@ -47,9 +47,9 @@ class EntityMapper extends Serializer
         $this->dotNetNamingConvertor = $dotNetNamingConvertor;
     }
 
-    public function updateValue(object &$entity, array $document)
+    public function updateValue(object &$entity, array $document, array $context = [])
     {
-        $this->denormalize($document, get_class($entity), null, [AbstractNormalizer::OBJECT_TO_POPULATE => $entity]);
+        $this->denormalize($document, get_class($entity), null, [AbstractNormalizer::OBJECT_TO_POPULATE => $entity] + $context);
     }
 
     /**

@@ -8,9 +8,9 @@ use RavenDB\Primitives\TimeValue;
 
 class SubscriptionIncludeBuilder extends IncludeBuilderBase implements SubscriptionIncludeBuilderInterface
 {
-    public function includeDocuments(string $path): SubscriptionIncludeBuilderInterface
+    public function includeDocuments(string $path, ?string $includeClass = null): SubscriptionIncludeBuilderInterface
     {
-        $this->_includeDocuments($path);
+        $this->_includeDocuments($path, $includeClass);
         return $this;
     }
 
