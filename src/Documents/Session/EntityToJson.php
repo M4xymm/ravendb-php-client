@@ -81,8 +81,11 @@ class EntityToJson
 
         $jsonNode = $mapper->normalize($entity, null, [
             UnitEnumNormalizer::SAVE_ENUMS_AS_INTEGERS => $conventions->isSaveEnumsAsIntegers(),
-            NormalizedJsonObject::EMPTY_MAPS_AS_OBJECTS => true,
+            NormalizedJsonObject::MAPS_AS_OBJECTS => true,
         ]);
+        if ($jsonNode instanceof NormalizedJsonObject) {
+            $jsonNode = $jsonNode->getArrayCopy();
+        }
 
         self::writeMetadata($mapper, $jsonNode, $documentInfo);
 

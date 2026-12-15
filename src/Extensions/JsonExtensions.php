@@ -74,7 +74,7 @@ class JsonExtensions
                 DateTimeNormalizer::TIMEZONE_KEY => null
             ]),
             new EntityIdentityDenormalizer(),
-            new DynamicObjectDenormalizer(),
+            new DynamicObjectNormalizer(),
             new ObjectNormalizer(
                 $classMetadataFactory,
                 $metadataAwareNameConverter,
