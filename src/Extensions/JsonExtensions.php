@@ -73,11 +73,14 @@ class JsonExtensions
                 DateTimeNormalizer::FORMAT_KEY => 'Y-m-d\TH:i:s.v0000p',
                 DateTimeNormalizer::TIMEZONE_KEY => null
             ]),
+            new EntityIdentityDenormalizer(),
+            new DynamicObjectDenormalizer(),
             new ObjectNormalizer(
                 $classMetadataFactory,
                 $metadataAwareNameConverter,
                 new PropertyAccessor(),
-                new ReflectionExtractor()
+                new ReflectionExtractor(),
+                defaultContext: [AbstractObjectNormalizer::EXCLUDE_FROM_CACHE_KEY => [EntityIdentityDenormalizer::IDENTITY_SETTER]]
             ),
             new ArrayDenormalizer()
         ];

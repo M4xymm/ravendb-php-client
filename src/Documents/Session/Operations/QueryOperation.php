@@ -13,12 +13,11 @@ use RavenDB\Exceptions\Documents\Indexes\IndexDoesNotExistException;
 use RavenDB\Exceptions\IllegalArgumentException;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Exceptions\TimeoutException;
+use RavenDB\Extensions\EntityIdentityDenormalizer;
 use RavenDB\Primitives\CleanCloseable;
 use RavenDB\Type\Duration;
 use RavenDB\Type\ValueObjectInterface;
 use RavenDB\Utils\Stopwatch;
-use ReflectionNamedType;
-use ReflectionProperty;
 use RuntimeException;
 use Symfony\Component\Serializer\Exception\ExceptionInterface;
 use Throwable;
@@ -277,26 +276,21 @@ class QueryOperation
 
         $session->onBeforeConversionToEntityInvoke($id, $className, $document);
 
-        $result = $session->getConventions()->getEntityMapper()->denormalize($document, $className);
+        $identitySetter = $session->getGenerateEntityIdOnTheClient();
+        $result = $session->getConventions()->getEntityMapper()->denormalize(
+            $document,
+            $className,
+            null,
+            EntityIdentityDenormalizer::context($identitySetter)
+        );
 
-        if ($id !== null && is_object($result) && self::hasStringIdentityProperty($session, $result)) {
-            $session->getGenerateEntityIdOnTheClient()->trySetIdentity($result, $id, true);
+        if ($id !== null && is_object($result) && $identitySetter->hasStringIdentityProperty($result)) {
+            $identitySetter->trySetIdentity($result, $id, true);
         }
 
         $session->onAfterConversionToEntityInvoke($id, $document, $result);
 
         return $result;
-    }
-
-    private static function hasStringIdentityProperty(InMemoryDocumentSessionOperations $session, object $result): bool
-    {
-        $identityProperty = $session->getConventions()->getIdentityProperty(get_class($result));
-        if ($identityProperty === null || !property_exists($result, $identityProperty)) {
-            return false;
-        }
-
-        $type = (new ReflectionProperty($result, $identityProperty))->getType();
-        return $type === null || ($type instanceof ReflectionNamedType && $type->getName() === 'string');
     }
 
     public function isNoTracking(): bool
