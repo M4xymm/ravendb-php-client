@@ -70,7 +70,7 @@ class JsonExtensions
             new UnitEnumNormalizer(),
             new RavenVectorNormalizer(),
             new DateTimeNormalizer([
-                DateTimeNormalizer::FORMAT_KEY => 'Y-m-d\TH:i:s.v0000p',
+                DateTimeNormalizer::FORMAT_KEY => 'Y-m-d\TH:i:s.u0p',
                 DateTimeNormalizer::TIMEZONE_KEY => null
             ]),
             new EntityIdentityDenormalizer(),

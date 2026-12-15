@@ -81,7 +81,7 @@ class RavenDB_14293Test extends RemoteTestBase
     {
         $store = $this->getDocumentStore();
         try {
-            $now1 = new DateTime();
+            $now1 = DateUtils::ensureMilliseconds(new DateTime());
 
             $session = $store->openSession();
             try {
