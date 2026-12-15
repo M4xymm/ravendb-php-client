@@ -1800,15 +1800,12 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
         $documentInfo = $this->documentsByEntity->get($entity);
         if ($documentInfo != null) {
             $this->documentsByEntity->evict($entity);
-            $this->documentsById->remove($documentInfo->getId());
-
-            if (array_key_exists($documentInfo->getId(), $this->countersByDocId)) {
-                unset($this->countersByDocId[$documentInfo->getId()]);
+            $id = $documentInfo->getId();
+            if ($id !== null) {
+                $this->documentsById->remove($id);
+                unset($this->countersByDocId[$id], $this->timeSeriesByDocId[$id]);
+                $this->trackedEntities->tryRemove($id);
             }
-            if (array_key_exists($documentInfo->getId(), $this->timeSeriesByDocId)) {
-                unset($this->timeSeriesByDocId[$documentInfo->getId()]);
-            }
-            $this->trackedEntities->tryRemove($documentInfo->getId());
         }
         $this->deletedEntities->evict($entity);
         $this->entityToJson->removeFromMissing($entity);
