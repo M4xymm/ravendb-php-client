@@ -89,7 +89,7 @@ class RavenDB_18373Test extends RemoteTestBase
         $options->setTransactionMode($transactionMode);
         $session = $store->openSession($options);
         $session->advanced()->waitForIndexesAfterSaveChanges(
-            fn(IndexesWaitOptsBuilder $builder) => $builder->withTimeout(Duration::ofSeconds(3))->throwOnTimeout(true)
+            fn(IndexesWaitOptsBuilder $builder) => $builder->withTimeout(Duration::ofSeconds(3))
         );
         return $session;
     }

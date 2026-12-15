@@ -1733,6 +1733,7 @@ abstract class InMemoryDocumentSessionOperations implements CleanCloseable
     public function waitForIndexesAfterSaveChanges(?Closure $options = null): void
     {
         $builder = new IndexesWaitOptsBuilder($this);
+        $builder->throwOnTimeout(true);
         if ($options) {
             $options($builder);
         }
