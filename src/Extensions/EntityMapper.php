@@ -95,7 +95,7 @@ class EntityMapper extends Serializer
         return $value;
     }
 
-    // shortcut: float arrays are found by a one-line @var docblock (float[], array<float>, array<int, float>, list<float>), nested arrays, unions and promoted constructor @param types keep the strings, switch to PhpStanExtractor if those are needed
+    // shortcut: float arrays are found by a @var docblock (float[], array<float>, array<int, float>, list<float>, optionally nullable), string-keyed maps, nested arrays, unions, promoted constructor @param types and private parent properties keep the strings, switch to PhpStanExtractor if those are needed
     private function readNonFiniteFloats(array $data, string $class): array
     {
         $nonFiniteKeys = array_keys(array_filter($data, fn($value) => self::isNonFiniteFloatString($value) || (is_array($value) && array_any($value, self::isNonFiniteFloatString(...)))));
@@ -138,7 +138,7 @@ class EntityMapper extends Serializer
         }
 
         $docComment = (new ReflectionProperty($class, $property))->getDocComment() ?: '';
-        return preg_match('/@var\s+\??(?:float\[\]|array<(?:int,\s*)?float>|list<float>)(?:[\s|*]|$)/', $docComment) === 1;
+        return preg_match('/@var\s+\??(?:float\[\]|array<(?:int,\s*)?float>|list<float>)(?:\|null)?(?:[\s*]|$)/', $docComment) === 1;
     }
 
     public function updateValue(object &$entity, array $document, array $context = [])
