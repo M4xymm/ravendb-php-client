@@ -202,7 +202,7 @@ class AttachmentsStreamTest extends RemoteTestBase
 
             for ($i = 0; $i < $count; $i++) {
                 $name = self::ATTACHMENT_NAME . "_" . $i;
-                $attachments[$name] = random_bytes($sizeOf($i));
+                $attachments[$name] = substr_replace(random_bytes($sizeOf($i)), pack('n', $i), 0, 2);
                 $session->advanced()->attachments()->store(self::ID, $name, $attachments[$name], "application/zip");
             }
 
