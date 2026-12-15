@@ -1621,7 +1621,11 @@ class RequestExecutor implements CleanCloseable
 
     private function getFromCache(RavenCommand $command, bool $useCache, string $url, ?string &$cachedChangeVector, ?string &$cachedValue): ReleaseCacheItem
     {
-        if ($useCache && $command->canCache() && $command->isReadRequest() && $command->getResponseType()->isObject()) {
+        if (!$useCache) {
+            $command->setCanCache(false);
+        }
+
+        if ($command->canCache() && $command->isReadRequest() && $command->getResponseType()->isObject()) {
             return $this->cache->get($url, $cachedChangeVector, $cachedValue);
         }
 

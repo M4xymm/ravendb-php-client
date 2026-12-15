@@ -14,6 +14,7 @@ use tests\RavenDB\Test\Client\_CrudTest\Entities\FamilyMembers;
 use tests\RavenDB\Test\Client\_CrudTest\Entities\Member;
 use tests\RavenDB\Test\Client\_CrudTest\Entities\MemberArray;
 use tests\RavenDB\Test\Client\_CrudTest\Entities\Poc;
+use tests\RavenDB\Test\Client\_CrudTest\Entities\NullableWeights;
 
 class CrudTest extends RemoteTestBase
 {
@@ -850,6 +851,63 @@ class CrudTest extends RemoteTestBase
 
                 $session->load(User::class, $notExistId1);
                 $this->assertEquals(1, $session->advanced()->getNumberOfRequests());
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testCrudOperationsWithNullableProperties(): void
+    {
+        $store = $this->getDocumentStore("t15_crud");
+        try {
+            $session = $store->openSession();
+            try {
+                $session->store(new NullableWeights(), "docs/1");
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $doc = $session->load(NullableWeights::class, "docs/1");
+                $this->assertNotNull($doc);
+                $this->assertNull($doc->freshDays);
+                $this->assertNull($doc->grossWeight);
+                $this->assertNull($doc->netWeight);
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testUpdateDocument(): void
+    {
+        $store = $this->getDocumentStore("t15_crud");
+        try {
+            $session = $store->openSession();
+            try {
+                $user = new User();
+                $user->setName("User1");
+                $user->setAge(1);
+                $session->store($user, "users/1");
+                $session->saveChanges();
+
+                $user = $session->load(User::class, "users/1");
+                $this->assertNotNull($user);
+                $this->assertEquals(1, $user->getAge());
+
+                $user->setAge(2);
+                $session->saveChanges();
+
+                $newUser = $session->load(User::class, "users/1");
+                $this->assertNotNull($newUser);
+                $this->assertEquals(2, $newUser->getAge());
             } finally {
                 $session->close();
             }

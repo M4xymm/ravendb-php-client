@@ -82,4 +82,31 @@ class RavenDB_10566Test extends RemoteTestBase
             $store->close();
         }
     }
+
+    public function testCanUseObjectsInMetadata(): void
+    {
+        $store = $this->getDocumentStore("t15_10566");
+        try {
+            $session = $store->openSession();
+            try {
+                $item = new Item();
+                $session->store($item, "items/first");
+                $session->advanced()->getMetadataFor($item)->put("Items", ["lang" => "en"]);
+                $session->saveChanges();
+            } finally {
+                $session->close();
+            }
+
+            $session = $store->openSession();
+            try {
+                $item = $session->load(Item::class, "items/first");
+                $metadata = $session->advanced()->getMetadataFor($item);
+                $this->assertEquals("en", $metadata->get("Items")["lang"]);
+            } finally {
+                $session->close();
+            }
+        } finally {
+            $store->close();
+        }
+    }
 }
