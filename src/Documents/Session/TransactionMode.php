@@ -38,7 +38,7 @@ class TransactionMode
 
     public function getValue(): string
     {
-        return $this->getValue();
+        return $this->value;
     }
 
     public function isSingleNode(): bool
