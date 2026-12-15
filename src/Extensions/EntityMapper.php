@@ -3,6 +3,7 @@
 namespace RavenDB\Extensions;
 
 use ArrayObject;
+use ReflectionProperty;
 use Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor;
 use Symfony\Component\Serializer\NameConverter\NameConverterInterface;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
@@ -94,10 +95,10 @@ class EntityMapper extends Serializer
         return $value;
     }
 
-    // shortcut: float-typed properties only, float arrays keep the strings (the extractor sees no element types), add a phpdoc extractor if needed
+    // shortcut: float arrays are found by a one-line @var docblock (float[], array<float>, array<int, float>, list<float>), nested arrays, unions and promoted constructor @param types keep the strings, switch to PhpStanExtractor if those are needed
     private function readNonFiniteFloats(array $data, string $class): array
     {
-        $nonFiniteKeys = array_keys(array_filter($data, fn($value) => is_string($value) && isset(self::NON_FINITE_FLOAT_STRINGS[$value])));
+        $nonFiniteKeys = array_keys(array_filter($data, fn($value) => self::isNonFiniteFloatString($value) || (is_array($value) && array_any($value, self::isNonFiniteFloatString(...)))));
         if (empty($nonFiniteKeys)) {
             return $data;
         }
@@ -109,6 +110,13 @@ class EntityMapper extends Serializer
                 continue;
             }
 
+            if (is_array($data[$key])) {
+                if (self::isFloatArrayProperty($class, $property)) {
+                    $data[$key] = array_map(fn($item) => self::isNonFiniteFloatString($item) ? self::NON_FINITE_FLOAT_STRINGS[$item] : $item, $data[$key]);
+                }
+                continue;
+            }
+
             $propertyType = $extractor->getType($class, $property);
             if ($propertyType?->isIdentifiedBy(TypeIdentifier::FLOAT) && !$propertyType->isIdentifiedBy(TypeIdentifier::STRING, TypeIdentifier::MIXED)) {
                 $data[$key] = self::NON_FINITE_FLOAT_STRINGS[$data[$key]];
@@ -116,6 +124,21 @@ class EntityMapper extends Serializer
         }
 
         return $data;
+    }
+
+    private static function isNonFiniteFloatString(mixed $value): bool
+    {
+        return is_string($value) && isset(self::NON_FINITE_FLOAT_STRINGS[$value]);
+    }
+
+    private static function isFloatArrayProperty(string $class, string $property): bool
+    {
+        if (!property_exists($class, $property)) {
+            return false;
+        }
+
+        $docComment = (new ReflectionProperty($class, $property))->getDocComment() ?: '';
+        return preg_match('/@var\s+\??(?:float\[\]|array<(?:int,\s*)?float>|list<float>)(?:[\s|*]|$)/', $docComment) === 1;
     }
 
     public function updateValue(object &$entity, array $document, array $context = [])

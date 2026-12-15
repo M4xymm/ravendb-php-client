@@ -19,6 +19,7 @@ class DocumentWithNaNTest extends RemoteTestBase
                 $number->setNegative(-INF);
                 $number->setUntyped(NAN);
                 $number->setRenamed(-INF);
+                $number->setValues([NAN, INF, -INF, 1.5]);
                 $session->store($number, 'numbers/1');
                 $session->saveChanges();
             } finally {
@@ -32,6 +33,7 @@ class DocumentWithNaNTest extends RemoteTestBase
                 $number->setNegative(-INF);
                 $number->setUntyped(NAN);
                 $number->setRenamed(-INF);
+                $number->setValues([NAN, INF, -INF, 1.5]);
                 $bulkInsert->store($number, 'numbers/2');
             } finally {
                 $bulkInsert->close();
@@ -40,6 +42,7 @@ class DocumentWithNaNTest extends RemoteTestBase
             foreach (['numbers/1', 'numbers/2'] as $id) {
                 $raw = $this->getRawDocument($store, $id);
                 $this->assertSame(['NaN', 'Infinity', '-Infinity', 'NaN', '-Infinity'], [$raw['fNumber'], $raw['positive'], $raw['negative'], $raw['untyped'], $raw['Renamed']]);
+                $this->assertSame(['NaN', 'Infinity', '-Infinity', 1.5], $raw['values']);
 
                 $session = $store->openSession();
                 try {
@@ -49,6 +52,8 @@ class DocumentWithNaNTest extends RemoteTestBase
                     $this->assertSame(-INF, $loaded->getNegative());
                     $this->assertSame('NaN', $loaded->getUntyped());
                     $this->assertSame(-INF, $loaded->getRenamed());
+                    $this->assertNan($loaded->getValues()[0]);
+                    $this->assertSame([INF, -INF, 1.5], array_slice($loaded->getValues(), 1));
                     $this->assertEmpty($session->advanced()->whatChanged());
                 } finally {
                     $session->close();

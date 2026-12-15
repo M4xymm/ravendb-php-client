@@ -13,6 +13,8 @@ class Number
     private mixed $untyped = null;
     #[SerializedName('Renamed')]
     private ?float $renamed = null;
+    /** @var float[] */
+    private array $values = [];
 
     public function getId(): ?string
     {
@@ -72,5 +74,15 @@ class Number
     public function setRenamed(?float $renamed): void
     {
         $this->renamed = $renamed;
+    }
+
+    public function getValues(): array
+    {
+        return $this->values;
+    }
+
+    public function setValues(array $values): void
+    {
+        $this->values = $values;
     }
 }
