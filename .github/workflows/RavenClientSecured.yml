@@ -1,5 +1,7 @@
 name: Run unit tests (all secured, throwaway)
 on:
+    push:
+        branches: [ RDBC-1215-secured-full-suite ]
     workflow_dispatch:
 
 jobs:
