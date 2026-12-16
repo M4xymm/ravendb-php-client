@@ -269,18 +269,18 @@ class GetDocumentsCommand extends RavenCommand
             $path .= '&metadataOnly=true';
         }
 
-        if ($this->startWith != null) {
+        if ($this->startWith !== null) {
             $path .= '&startsWith=' . UrlUtils::escapeDataString($this->startWith);
 
-            if ($this->matches != null) {
+            if ($this->matches !== null) {
                 $path .= '&matches=' . urlEncode($this->matches);
             }
 
-            if ($this->exclude != null) {
+            if ($this->exclude !== null) {
                 $path .= '&exclude=' . urlEncode($this->exclude);
             }
 
-            if ($this->startAfter != null) {
+            if ($this->startAfter !== null) {
                 $path .= '&startAfter=' . UrlUtils::escapeDataString($this->startAfter);
             }
         }

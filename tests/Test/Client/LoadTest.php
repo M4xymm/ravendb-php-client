@@ -329,6 +329,13 @@ class LoadTest extends RemoteTestBase
                 }, $users->getArrayCopy());
                 $expected = ["Abc", "Afa"];
                 $this->assertEquals($expected, $usersIds);
+
+                $users = $newSession->advanced()->loadStartingWith(User::class, "", "A*");
+                $usersIds = array_map(function($user) {
+                    return $user->getId();
+                }, $users->getArrayCopy());
+                $expected = ["Aaa", "Abc", "Afa", "Ala"];
+                $this->assertEquals($expected, $usersIds);
             } finally {
                 $session->close();
             }
