@@ -197,6 +197,10 @@ class RemoteTestBase extends RavenTestDriver implements CleanCloseable
             $database = 'test_db';
         }
 
+        if (getenv('RAVENDB_PHP_TEST_ALL_SECURED') === '1') {
+            $secured = true;
+        }
+
         $name = $database . '_' . self::$index->incrementAndGet();
         $this->reportInfo("getDocumentStore for db " . $name . ".");
 
@@ -205,6 +209,16 @@ class RemoteTestBase extends RavenTestDriver implements CleanCloseable
         }
 
         $documentStore = self::getGlobalServer($secured);
+        if (getenv('RAVENDB_PHP_TEST_ALL_SECURED') === '1') {
+            foreach ($documentStore->getUrls() as $url) {
+                if (!str_starts_with((string)$url, 'https://')) {
+                    throw new \RuntimeException('SECURED-RUN: non-https store url ' . $url);
+                }
+            }
+            if (self::$index->get() === 1) {
+                fwrite(STDERR, 'SECURED-RUN: store urls=' . implode(',', array_map('strval', $documentStore->getUrls()->getArrayCopy())) . ' db=' . $name . PHP_EOL);
+            }
+        }
         $databaseRecord = new DatabaseRecord();
         $databaseRecord->setDatabaseName($name);
 
