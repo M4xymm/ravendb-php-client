@@ -72,7 +72,8 @@ Highlights:
 - RQL keywords used as include paths or facet fields are quoted;
 - `DocumentStore::close()` closes all request executors;
 - lazy load with all ids missing no longer throws;
-- an operation that completes without a result returns `null`.
+- an operation that completes without a result returns `null`;
+- `loadStartingWith()` and `streamStartingWith()` with an empty prefix apply `matches`, `exclude` and `startAfter`.
 
 ### Not supported
 
