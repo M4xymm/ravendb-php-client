@@ -3,6 +3,7 @@
 namespace RavenDB\Documents\Operations\AI\Agents;
 
 use Closure;
+use Generator;
 use RavenDB\Documents\AI\AiConversationCreationOptions;
 use RavenDB\Documents\AI\AiOutputOptions;
 use RavenDB\Documents\AI\ContentPart;
@@ -13,14 +14,17 @@ use RavenDB\Documents\Conventions\DocumentConventions;
 use RavenDB\Exceptions\ExceptionDispatcher;
 use RavenDB\Exceptions\IllegalStateException;
 use RavenDB\Http\HttpCache;
+use RavenDB\Http\HttpClientInterface;
 use RavenDB\Http\HttpRequest;
 use RavenDB\Http\HttpRequestInterface;
 use RavenDB\Http\HttpResponse;
+use RavenDB\Http\HttpResponseInterface;
 use RavenDB\Http\RaftCommandInterface;
 use RavenDB\Http\RavenCommand;
 use RavenDB\Http\RavenCommandResponseType;
 use RavenDB\Http\ResponseDisposeHandling;
 use RavenDB\Http\ServerNode;
+use RavenDB\Http\StreamedHttpResponse;
 use RavenDB\Utils\RaftIdGenerator;
 use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Component\Mime\Part\Multipart\FormDataPart;
@@ -189,16 +193,35 @@ class RunConversationOperationCommand extends RavenCommand implements RaftComman
         $this->result = ConversationResult::fromJson(json_decode($response, true), $this->answerClass, $this->conventions);
     }
 
+    public function send(HttpClientInterface $client, HttpRequestInterface $request): HttpResponseInterface
+    {
+        return $this->responseType->isRaw() ? $client->stream($request) : $client->execute($request);
+    }
+
     public function processResponse(?HttpCache $cache, ?HttpResponse $response, string $url): ResponseDisposeHandling
     {
         if ($response === null || !$this->responseType->isRaw()) {
             return parent::processResponse($cache, $response, $url);
         }
 
-        // shortcut: the streamed body is buffered and replayed line by line, switch to HttpClientInterface::stream() once it is on this branch
-        $this->readStreamedLines(preg_split('/\r\n|\n/', $response->getContent()));
+        /** @var StreamedHttpResponse $response */
+        try {
+            $this->readStreamedLines(self::readLines($response->getBody()));
+        } finally {
+            $response->close();
+        }
 
         return ResponseDisposeHandling::automatic();
+    }
+
+    /**
+     * @param resource $body
+     */
+    private static function readLines($body): Generator
+    {
+        while (($line = fgets($body)) !== false) {
+            yield rtrim($line, "\r\n");
+        }
     }
 
     /**
