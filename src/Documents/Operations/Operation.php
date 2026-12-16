@@ -199,6 +199,10 @@ class Operation
 
     protected function extractResult($data): ?object
     {
+        if ($data === null) {
+            return null;
+        }
+
         $resultClass = array_key_exists('$type', $data) ? (self::RESULT_TYPES[$data['$type']] ?? null) : BulkOperationResult::class;
         if ($resultClass === null) {
             return null;
