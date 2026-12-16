@@ -37,6 +37,7 @@ The client now matches the RavenDB 7.2 C# client feature set. It is tested again
 - **NoTracking sessions:** includes throw `IllegalStateException`.
 - **Session patches:** they use JSON Patch by default. The JavaScript patch behaviour is available as a convention.
 - **Bulk insert:** compresses by default.
+- **HTTP timeout:** requests without their own timeout no longer fail after PHP's `default_socket_timeout` (60s). The new `globalHttpClientTimeout` convention (default 12h, as in C#) caps each request. Without curl, PHP limits the idle part of that timeout to 2147s.
 - **`preserveDocumentPropertiesNotFoundOnModel`:** defaults to `true`.
 - **Empty arrays and maps in documents:**
   - empty PHP arrays are stored as `[]`;

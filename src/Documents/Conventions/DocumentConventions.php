@@ -119,6 +119,7 @@ class DocumentConventions
     protected int $maxNumberOfRequestsPerSession;
 
     private ?Duration $requestTimeout = null;
+    private ?Duration $globalHttpClientTimeout = null;
     private ?Duration $firstBroadcastAttemptTimeout = null;
     private ?Duration $secondBroadcastAttemptTimeout = null;
     private ?Duration $waitForIndexesAfterSaveChangesTimeout = null;
@@ -178,6 +179,7 @@ class DocumentConventions
     {
         $this->sharding = new ShardingConventions($this);
         $this->loadBalanceBehavior = LoadBalanceBehavior::none();
+        $this->globalHttpClientTimeout = Duration::ofHours(12);
 
         $this->listOfRegisteredIdConventions = new ClosureArray();
         // @todo: implement this constructor
@@ -246,6 +248,20 @@ class DocumentConventions
     {
         $this->assertNotFrozen();
         $this->requestTimeout = $requestTimeout;
+    }
+
+    /**
+     * Upper bound for any HTTP request that sets no timeout of its own. Without it PHP's default_socket_timeout (60s) applies.
+     */
+    public function getGlobalHttpClientTimeout(): ?Duration
+    {
+        return $this->globalHttpClientTimeout;
+    }
+
+    public function setGlobalHttpClientTimeout(?Duration $globalHttpClientTimeout): void
+    {
+        $this->assertNotFrozen();
+        $this->globalHttpClientTimeout = $globalHttpClientTimeout;
     }
 
     /**

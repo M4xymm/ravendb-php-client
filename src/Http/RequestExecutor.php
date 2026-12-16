@@ -332,6 +332,14 @@ class RequestExecutor implements CleanCloseable
             }
         }
 
+        $globalTimeout = $this->conventions->getGlobalHttpClientTimeout();
+        if ($globalTimeout !== null && $globalTimeout->toMillis() > 0) {
+            $seconds = $globalTimeout->toMillis() / 1000;
+            $clientOptions['max_duration'] = $seconds;
+            // PHP's http stream wrapper, used when curl is missing, rejects an idle timeout of 2147.48s or more
+            $clientOptions['timeout'] = min($seconds, 2147);
+        }
+
         $createHttpClient = $this->conventions->getCreateHttpClient();
         if ($createHttpClient !== null) {
             return $createHttpClient($clientOptions);

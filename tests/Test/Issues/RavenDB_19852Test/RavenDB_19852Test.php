@@ -14,12 +14,14 @@ class RavenDB_19852Test extends RemoteTestBase
     private bool $useHttpDecompression = true;
     /** @var RecordingHttpClient[] */
     private array $httpClients = [];
+    private array $clientOptions = [];
 
     protected function customizeStore(DocumentStore &$store): void
     {
         $conventions = $store->getConventions();
         $conventions->setUseHttpDecompression($this->useHttpDecompression);
         $conventions->setCreateHttpClient(function (array $clientOptions) use ($conventions) {
+            $this->clientOptions = $clientOptions;
             return $this->httpClients[] = new RecordingHttpClient(new HttpClient(
                 $clientOptions,
                 $conventions->getHttpCompressionAlgorithm(),
@@ -51,6 +53,19 @@ class RavenDB_19852Test extends RemoteTestBase
             $this->storeAndLazyLoad($store);
 
             $this->assertNull($this->multiGetResponseEncoding());
+        } finally {
+            $store->close();
+        }
+    }
+
+    public function testHttpClientGetsGlobalTimeoutInsteadOfSocketDefault(): void
+    {
+        $store = $this->getDocumentStore();
+        try {
+            $this->storeAndLazyLoad($store);
+
+            $this->assertEquals(43200, $this->clientOptions['max_duration']);
+            $this->assertEquals(2147, $this->clientOptions['timeout']);
         } finally {
             $store->close();
         }
