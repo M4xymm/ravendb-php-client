@@ -73,7 +73,7 @@ Highlights:
 - `DocumentStore::close()` closes all request executors;
 - lazy load with all ids missing no longer throws;
 - an operation that completes without a result returns `null`;
-- `loadStartingWith()` and `streamStartingWith()` with an empty prefix apply `matches`, `exclude` and `startAfter`.
+- `loadStartingWith()` with an empty prefix applies `matches`, `exclude` and `startAfter`.
 
 ### Not supported
 
